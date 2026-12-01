@@ -11,7 +11,9 @@
 import GtfsRealtimeBindings from 'gtfs-realtime-bindings';
 
 const { FeedMessage } = GtfsRealtimeBindings.transit_realtime;
-export const LIVE_MAX_AGE_S = 120;
+export const LIVE_MAX_AGE_S = 120;      // feed más viejo que esto: no está en vivo
+export const VEHICLE_MAX_AGE_S = 300;   // unidad sin reportar en 5 min: no se muestra
+export const MAX_CLOCK_SKEW_S = 60;     // tolerancia si el reloj del feed va adelantado
 
 export function configFromEnv(env = process.env) {
   return {
@@ -46,7 +48,8 @@ export async function fetchFeed(url, cfg, fetchImpl = fetch) {
 }
 
 export function decodeFeed(buf) {
-  const msg = FeedMessage.decode(buf);
+  let msg;
+  try { msg = FeedMessage.decode(buf); } catch (e) { throw Object.assign(new Error(`El cuerpo no es un feed GTFS-RT válido (${e.message})`), { status: 400 }); }
   return FeedMessage.toObject(msg, { longs: Number, enums: String, defaults: false });
 }
 
@@ -57,7 +60,9 @@ export function makeRouteMatcher(lines) {
   return (routeId) => {
     if (!routeId) return null;
     if (exact.has(routeId)) return exact.get(routeId);
-    const m = String(routeId).match(/(?:^|[^0-9])(?:L|MB|LINEA|LÍNEA)?\s*0*([1-7])$/i);
+    // Solo formas inequívocas: "1", "01", "L1", "MB1", "MB-1", "Línea 1". Nunca "SL01" (servicio de apoyo) ni "12".
+    const norm = String(routeId).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const m = norm.match(/^(?:L|MB|LINEA)?[\s_-]*0*([1-7])$/i);
     return m ? mb.find((l) => l.short === m[1])?.id ?? null : null;
   };
 }
@@ -113,7 +118,7 @@ export function alertsFromFeed(feed, matchRoute, now = new Date()) {
       title: pickText(a.headerText),
       text,
       segment: null,
-      source: { name: 'Metrobús · feed oficial GTFS-RT', url: pickText(a.url) || null, official: true },
+      source: { name: 'Metrobús · feed oficial GTFS-RT', url: /^https?:\/\//.test(pickText(a.url) || '') ? pickText(a.url) : null, official: true },
       publishedAt: new Date(start).toISOString(),
       checkedAt: now.toISOString(),
       // Si el feed no da fin, la alerta dura mientras siga apareciendo en el feed (se renueva en cada lectura).

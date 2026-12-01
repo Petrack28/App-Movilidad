@@ -21,7 +21,7 @@ function YourLine({ catalog, line, status, chosen }: { catalog: Catalog; line: L
         <span className="small muted">{chosen ? 'Elegida por ti' : 'La última que consultaste'}</span>
       </div>
       <div className="card stack sys-stripe">
-        <a {...linkProps(`/linea/${line.id}`)} className="row" style={{ textDecoration: 'none', color: 'inherit', alignItems: 'flex-start' }}>
+        <a {...linkProps(`/linea/${line.id}`)} className="row" style={{ textDecoration: 'none', color: 'inherit', alignItems: 'flex-start', minHeight: 48 }}>
           <LineBadge line={line} />
           <span className="grow">
             <span className="sys-label sys-text" style={{ display: 'block' }}>{SYS_NAME[line.system]}</span>

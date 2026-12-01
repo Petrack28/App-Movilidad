@@ -17,22 +17,26 @@ export function estimate(line: Line, dir: number, stop: Stop | null, date = new 
 
   // Hora a la que tendría que haber salido de la terminal una unidad que llega ahora a la parada.
   const origin = secs - (travel ?? 0);
-  const candidates: [number, number, number][] = [
-    ...today.map(([s, e, h]) => [s, e, h] as [number, number, number]),
-    // Servicios del día anterior que terminan después de medianoche (horas > 24:00 en GTFS)
-    ...yesterday.filter(([, e]) => e > 86400).map(([s, e, h]) => [s - 86400, e - 86400, h] as [number, number, number]),
+  // [inicio, fin, intervalo, desplazamiento]; el desplazamiento -86400 marca servicios del día anterior,
+  // que cubren unidades que salieron antes de medianoche y aún van en camino (solo si `origin` < 0).
+  const candidates: [number, number, number, number][] = [
+    ...today.map(([s, e, h]) => [s, e, h, 0] as [number, number, number, number]),
+    ...yesterday.map(([s, e, h]) => [s, e, h, -86400] as [number, number, number, number]),
   ];
-  const matching = candidates.filter(([s, e]) => origin >= s && origin <= e);
-  const day = DAY_NAMES[weekday];
+  const matching = candidates.filter(([s, e, , off]) => origin >= s + off && origin <= e + off);
 
   if (!today.length && !matching.length) {
-    return { kind: 'out-of-service', nextStart: null, firstLast: null, day, travel };
+    return { kind: 'out-of-service', nextStart: null, firstLast: null, day: DAY_NAMES[weekday], travel };
   }
   if (matching.length) {
     const hs = matching.map((m) => m[2]);
-    const window: [number, number] = [Math.min(...matching.map((m) => m[0])), Math.max(...matching.map((m) => m[1]))];
-    return { kind: 'in-service', minH: Math.min(...hs), maxH: Math.max(...hs), window, day, travel };
+    // La franja se muestra en su hora original y con el día al que pertenece (p. ej. "lunes" a las 00:20 del martes).
+    const fromYesterday = matching.every((m) => m[3] !== 0);
+    const own = matching.filter((m) => (m[3] !== 0) === fromYesterday);
+    const window: [number, number] = [Math.min(...own.map((m) => m[0])), Math.max(...own.map((m) => m[1]))];
+    return { kind: 'in-service', minH: Math.min(...hs), maxH: Math.max(...hs), window, day: DAY_NAMES[fromYesterday ? (weekday + 6) % 7 : weekday], travel };
   }
+  const day = DAY_NAMES[weekday];
   const next = today.filter(([s]) => s > origin).map(([s]) => s + (travel ?? 0)).sort((a, b) => a - b)[0] ?? null;
   const firstLast: [number, number] = [Math.min(...today.map((t) => t[0])), Math.max(...today.map((t) => t[1]))];
   return { kind: 'out-of-service', nextStart: next, firstLast, day, travel };

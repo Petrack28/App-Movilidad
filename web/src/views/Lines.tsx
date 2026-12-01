@@ -9,9 +9,12 @@ type Filter = System | 'todas';
 
 export default function Lines({ catalog, status }: { catalog: Catalog; status: StatusState }) {
   const params = new URLSearchParams(location.search);
-  const initial = (params.get('sistema') as Filter) || (sessionStorage.getItem('lines-filter') as Filter) || 'todas';
+  const ss = (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } };
+  const valid = (f: string | null): f is Filter => !!f && ['todas', 'trolebus', 'metrobus', 'metro'].includes(f);
+  const fromUrl = params.get('sistema'), saved = ss('lines-filter');
+  const initial: Filter = valid(fromUrl) ? fromUrl : valid(saved) ? saved : 'todas';
   const [filter, setFilter] = useState<Filter>(initial);
-  const [q, setQ] = useState(() => sessionStorage.getItem('lines-q') || '');
+  const [q, setQ] = useState(() => ss('lines-q') || '');
   useEffect(() => { try { sessionStorage.setItem('lines-filter', filter); sessionStorage.setItem('lines-q', q); } catch { /* */ } }, [filter, q]);
   useEffect(() => {
     const u = new URL(location.href);
@@ -41,6 +44,7 @@ export default function Lines({ catalog, status }: { catalog: Catalog; status: S
       <label className="visually-hidden" htmlFor="q">Buscar línea o estación</label>
       <input id="q" className="search" type="search" placeholder="Buscar línea o estación (ej. Bellas Artes)" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: '8px 0 12px' }} />
       <p className="small muted" style={{ marginBottom: 8 }} aria-live="polite">{list.length} línea{list.length === 1 ? '' : 's'}</p>
+      {list.length === 0 && <p className="card">No hay líneas ni estaciones que coincidan con “{q}”. <button type="button" className="btn" onClick={() => { setQ(''); setFilter('todas'); }}>Limpiar búsqueda</button></p>}
       <div className="line-list">
         {list.map((l) => (
           <a key={l.id} className={`line-item sys-${l.system}`} {...linkProps(`/linea/${l.id}`)}>

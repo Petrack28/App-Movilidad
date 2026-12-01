@@ -138,3 +138,60 @@ test('reportes de usuarios: validados, con caducidad de 60 min y límite por per
   for (let i = 0; i < 6; i++) last = await post('/api/reports', { lineId: 'trolebus-1', kind: 'otro' });
   assert.equal(last.status, 429);
 });
+
+// ---------- Regresiones encontradas en QA (tiempo real) ----------
+test('QA: recibir solo posiciones NO marca los avisos de Metrobús como revisados', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcdmx-qa-'));
+  const a = createApp({ env: { INGEST_TOKEN: 't' }, stateDir: dir, log: quiet });
+  await new Promise((r) => a.server.listen(0, r));
+  const b = `http://127.0.0.1:${a.server.address().port}`;
+  const veh = syntheticFeed({ vehicles: [{ id: 'U1', routeId: 'B_CMX0300L1', lat: 19.48, lon: -99.12 }] });
+  await fetch(`${b}/api/ingest/metrobus/vehicles`, { method: 'POST', headers: { authorization: 'Bearer t' }, body: veh });
+  await a.refreshStatus();
+  const s = await (await fetch(`${b}/api/status`)).json();
+  assert.equal(s.status['metrobus-1'].state, 'sin-revision');
+  assert.equal(s.metrobusLive.live, true);
+  await a.stop(); fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('QA: route_id ambiguo no se asigna a una línea equivocada', async () => {
+  const { makeRouteMatcher } = await import('../sources/metrobus-gtfsrt.mjs');
+  const lines = JSON.parse(fs.readFileSync(new URL('../../web/public/data/catalog.json', import.meta.url))).lines;
+  const m = makeRouteMatcher(lines);
+  assert.equal(m('B_CMX0300L4'), 'metrobus-4');
+  for (const ok of ['1', '01', 'L1', 'MB1', 'MB-1', 'Línea 1']) assert.equal(m(ok), 'metrobus-1', ok);
+  for (const bad of ['SL01', '12', 'L12', 'X1Y', '', null, '8']) assert.equal(m(bad), null, String(bad));
+});
+
+test('QA: unidades sin reportar >5 min no se muestran; reloj adelantado no cuenta como en vivo; feed corrupto = 400', async () => {
+  const now = Math.floor(Date.now() / 1000);
+  const msg = (ts, ents) => Buffer.from(FeedMessage.encode(FeedMessage.fromObject({ header: { gtfsRealtimeVersion: '2.0', timestamp: ts }, entity: ents })).finish());
+  const ent = (id, ts) => ({ id, vehicle: { trip: { routeId: 'B_CMX0300L1' }, vehicle: { id }, position: { latitude: 19.4, longitude: -99.1 }, timestamp: ts } });
+  await post('/api/ingest/metrobus/vehicles', msg(now, [ent('VIVA', now), ent('FANTASMA', now - 1200)]), 'ingest-test');
+  let v = await (await fetch(`${base}/api/metrobus/vehicles?line=metrobus-1`)).json();
+  assert.deepEqual(v.vehicles.map((x) => x.id), ['VIVA']);
+  await post('/api/ingest/metrobus/vehicles', msg(now + 600, [ent('FUT', now + 600)]), 'ingest-test');
+  v = await (await fetch(`${base}/api/metrobus/vehicles`)).json();
+  assert.equal(v.live, false);
+  assert.match(v.lastError, /adelantada/);
+  assert.equal((await post('/api/ingest/metrobus/vehicles', Buffer.from('no es protobuf'), 'ingest-test')).status, 400);
+});
+
+test('QA: alerta del feed sin enlace guarda url null (no el texto "null")', async () => {
+  const al = syntheticFeed({ alerts: [{ routeId: 'B_CMX0300L5', effect: 'DETOUR', text: 'Desvío de prueba' }] });
+  await post('/api/ingest/metrobus/alerts', al, 'ingest-test');
+  const s = await (await fetch(`${base}/api/status`)).json();
+  const a = s.alerts.find((x) => x.lineIds.includes('metrobus-5'));
+  assert.equal(a.source.url, null);
+});
+
+test('QA: entradas inválidas responden 4xx, no 500', async () => {
+  assert.equal((await fetch(`${base}/%E0%A4%A`)).status, 400);
+  assert.equal((await fetch(`${base}/../../etc/passwd`)).status !== 500, true);
+  const bad = await fetch(`${base}/api/push/subscribe`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{no json' });
+  assert.equal(bad.status, 400);
+  const r = await post('/api/admin/alerts', { lineIds: ['trolebus-1'], severity: 'aviso', text: { x: 1 }, publishedAt: new Date().toISOString(), expiresAt: new Date(Date.now() - 1000).toISOString(), source: { name: 'x', url: 'https://example.invalid' } }, 'admin-test');
+  assert.equal(r.status, 400);
+  const { errors } = await r.json();
+  assert.ok(errors.some((e) => e.startsWith('expiresAt')) && errors.some((e) => e.startsWith('text')));
+});

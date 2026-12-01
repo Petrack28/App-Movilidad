@@ -29,7 +29,7 @@ export function EstimateCard({ line, dir, stop, catalog, compact }: { line: Line
           <p className="est-big">Pasa {fmtHeadway(e.minH, e.maxH)}</p>
           <p>Si el servicio va según lo programado, debería pasar una unidad en los próximos <strong>0 a {Math.round(e.maxH / 60)} min</strong>. No es una hora exacta.</p>
           <p className="small muted">
-            Franja programada: {hhmm(e.window[0])} a {hhmm(e.window[1])} (salidas de {d?.from}), hoy {e.day}.
+            Franja programada: {hhmm(e.window[0])} a {hhmm(e.window[1])} (salidas de {d?.from}), horario del {e.day}.
             {e.travel != null && e.travel > 0 && <> Recorrido programado desde {d?.from}: ~{minutes(e.travel)}.</>}
           </p>
         </>

@@ -31,7 +31,7 @@ export function createPush(store, { sender = webpush.sendNotification, log = con
 
   return {
     upsert(subscription, lines) {
-      if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw new Error('suscripción inválida');
+      if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) throw Object.assign(new Error('suscripción inválida'), { status: 400 });
       const id = subId(subscription.endpoint);
       const list = subs().filter((s) => s.id !== id);
       list.push({ id, endpoint: subscription.endpoint, keys: subscription.keys, lines: [...new Set(lines || [])].slice(0, 40), createdAt: new Date().toISOString() });

@@ -181,6 +181,14 @@ for (const w of wanted) {
         ...(s.wheelchair_boarding === '1' ? { a11y: true } : {}),
       };
     });
+    // Errata del GTFS: la misma parada dos veces seguidas (p. ej. Trolebús L7 "Av. 11") → se deja una.
+    for (let i = stops.length - 1; i > 0; i--) if (stops[i].id === stops[i - 1].id) stops.splice(i, 1);
+    // Circuitos (inicio = fin, p. ej. Trolebús L8): ids únicos por posición para poder elegir cada una.
+    const seen = new Map();
+    for (const st of stops) {
+      const n = (seen.get(st.id) || 0) + 1; seen.set(st.id, n);
+      if (n > 1) st.id = `${st.id}~${n}`;
+    }
     // Variantes / ramales del mismo sentido
     const variants = new Set(rTrips.filter((t) => dirOf(t) === d).map((t) => (stopTimes.get(t.trip_id) || []).map((s) => s.stop_id).join('|')));
     let shape = null;

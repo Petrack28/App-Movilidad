@@ -25,7 +25,7 @@ npm install
 npm run data      # genera web/public/data desde el GTFS (ver "Datos")
 npm run build     # compila la app instalable
 npm start         # servidor en http://localhost:8080
-npm test          # pruebas del servidor
+npm test          # pruebas: servidor, catálogo, tiempo real y estimación
 ```
 
 Para desarrollo con recarga: `npm start` en una terminal y `npm run dev` en otra (Vite redirige `/api` al servidor).
@@ -69,6 +69,8 @@ Copia `.env.example`. Ninguna clave va en el código ni en el repositorio.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Claves de push. Si faltan, se generan y guardan en `STATE_DIR` |
 | `INCIDENTES_ENABLED=1` | Activa la fuente oficial de incidentes (solo cuando su parser esté validado) |
 | `POLL_MINUTES` | Cada cuánto revisar fuentes (5) |
+| `TRUST_PROXY=1` | Solo si el servidor está detrás de un proxy o túnel que pone `X-Forwarded-For` (para el límite de reportes por persona) |
+| `MAX_SUBSCRIPTIONS` | Tope de dispositivos con notificaciones (5000) |
 
 ### Capturar un aviso oficial a mano
 

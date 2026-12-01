@@ -3,7 +3,10 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { Line, Vehicle } from '../lib/types';
 import { loadShape } from '../lib/api';
-import { minutes } from '../lib/time';
+import { fmtTime, minutes } from '../lib/time';
+
+// Margen para que la ventana emergente no quede bajo los botones de zoom (arriba a la izquierda)
+const POPUP_OPTS: L.PopupOptions = { closeButton: true, autoPanPaddingTopLeft: L.point(64, 24), autoPanPaddingBottomRight: L.point(16, 24) };
 
 interface Props {
   line: Line;
@@ -82,7 +85,7 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
         dashArray: st.approx || pending ? '3 3' : undefined,
         interactive: false,
       }).addTo(g);
-      if (isTerminal) visual.bindTooltip(st.name, { permanent: !small, direction: 'top', offset: [0, -8], className: 'terminal-tip' });
+      if (isTerminal) visual.bindTooltip(Object.assign(document.createElement('span'), { textContent: st.name }), { permanent: !small, direction: 'top', offset: [0, -8], className: 'terminal-tip' });
 
       // Zona táctil amplia (invisible) para tocar con el dedo
       const hit = L.circleMarker(ll, { radius: 16, stroke: false, fillOpacity: 0, bubblingMouseEvents: false }).addTo(g);
@@ -102,7 +105,7 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
         b.onclick = () => { pick.current(st.id); m.closePopup(); };
         box.appendChild(b);
       }
-      hit.bindPopup(box, { closeButton: true, autoPanPadding: [20, 20] });
+      hit.bindPopup(box, POPUP_OPTS);
     });
 
     const myStop = d?.stops.find((s) => s.id === myStopId && s.lat != null);
@@ -116,10 +119,14 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
     if (!g) return;
     g.clearLayers();
     for (const v of vehicles || []) {
-      const icon = L.divIcon({ className: 'veh', html: `<span style="display:block;width:22px;height:22px;border-radius:6px;background:#${line.color};border:2px solid #fff;box-shadow:0 0 0 1px #0f1b2d"></span>`, iconSize: [22, 22] });
-      L.marker([v.lat, v.lon], { icon, keyboard: false, title: `Unidad ${v.label || v.id}` })
-        .bindPopup(`<strong>Unidad ${v.label || v.id}</strong><div class="small">GPS oficial de Metrobús${v.timestamp ? ` · ${new Date(v.timestamp * 1000).toLocaleTimeString('es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit' })}` : ''}</div>`)
-        .addTo(g);
+      const icon = L.divIcon({ className: 'veh', html: `<span style="display:block;width:22px;height:22px;border-radius:6px;background:#${/^[0-9A-Fa-f]{6}$/.test(line.color) ? line.color : '0F1B2D'};border:2px solid #fff;box-shadow:0 0 0 1px #0f1b2d"></span>`, iconSize: [22, 22] });
+      // Texto del feed insertado como texto (nunca como HTML) para evitar inyección.
+      const box = document.createElement('div');
+      const t = document.createElement('strong'); t.textContent = `Unidad ${v.label || v.id}`; box.appendChild(t);
+      const meta = document.createElement('div'); meta.className = 'small';
+      meta.textContent = `GPS oficial de Metrobús${v.timestamp ? ` · reportó a las ${fmtTime(v.timestamp * 1000)}` : ''}`;
+      box.appendChild(meta);
+      L.marker([v.lat, v.lon], { icon, keyboard: false, title: `Unidad ${v.label || v.id}` }).bindPopup(box, POPUP_OPTS).addTo(g);
     }
   }, [vehicles, line]);
 

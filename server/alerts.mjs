@@ -21,6 +21,8 @@ export function validateAlert(input, knownLineIds) {
   if (Number.isNaN(published.getTime())) errors.push('publishedAt: fecha y hora de la fuente (ISO 8601), obligatoria');
   if (published.getTime() > Date.now() + 5 * 60 * 1000) errors.push('publishedAt: no puede estar en el futuro');
   if (a.expiresAt && Number.isNaN(new Date(a.expiresAt).getTime())) errors.push('expiresAt: fecha inválida');
+  else if (a.expiresAt && new Date(a.expiresAt) <= published) errors.push('expiresAt: debe ser posterior a publishedAt');
+  if (typeof a.text !== 'string' || (a.segment != null && typeof a.segment !== 'string') || (a.title != null && typeof a.title !== 'string')) errors.push('text/segment/title: deben ser texto');
   return errors;
 }
 
@@ -40,7 +42,7 @@ export function normalizeAlert(a, origin, now = new Date()) {
     title: a.title ? String(a.title).slice(0, 140) : null,
     text: String(a.text).trim().slice(0, 1000),
     segment: a.segment ? String(a.segment).slice(0, 200) : null,
-    source: { name: String(a.source.name).slice(0, 120), url: String(a.source.url), official: Boolean(a.source.official) },
+    source: { name: String(a.source.name).slice(0, 120), url: a.source.url ? String(a.source.url) : null, official: Boolean(a.source.official) },
     publishedAt,
     checkedAt: (a.checkedAt ? new Date(a.checkedAt) : now).toISOString(),
     expiresAt,

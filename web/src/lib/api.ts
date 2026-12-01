@@ -129,7 +129,12 @@ export async function enablePush(lines: string[]) {
   if (perm !== 'granted') throw new Error('No se dio permiso para notificaciones. Puedes activarlo en los ajustes del navegador.');
   const reg = await navigator.serviceWorker.ready;
   const { publicKey } = await getJson<{ publicKey: string }>('/api/push/key');
-  const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(publicKey) }));
+  let sub: PushSubscription;
+  try {
+    sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(publicKey) }));
+  } catch (e) {
+    throw new Error(`Este dispositivo no pudo registrarse para notificaciones. En Android, revisa que Chrome tenga permiso de notificaciones y que la app esté instalada. (Detalle: ${(e as Error).message})`);
+  }
   await getJson('/api/push/subscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ subscription: sub.toJSON(), lines }) });
   return sub;
 }

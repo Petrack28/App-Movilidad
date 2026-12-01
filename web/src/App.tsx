@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useCatalog, useStatus } from './lib/api';
-import { linkProps, usePath } from './lib/router';
+import { goBack, linkProps, usePath } from './lib/router';
 import { fmtTime } from './lib/time';
 import { Icon } from './components/ui';
 import Home from './views/Home';
@@ -36,7 +36,7 @@ export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; a
     <div className="app">
       <header className="topbar">
         {path !== '/' && (
-          <button type="button" className="btn icon ghost" aria-label="Atrás" onClick={() => (history.length > 1 ? history.back() : (location.href = '/'))}><Icon name="back" /></button>
+          <button type="button" className="btn icon ghost" aria-label="Atrás" onClick={goBack}><Icon name="back" /></button>
         )}
         <h1>
           Monitoreo CDMX

@@ -39,7 +39,9 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
   // Fuentes y cuándo se revisaron por última vez con éxito.
   const checks = store.read('checks', {});
   checks.admin = { name: 'Avisos capturados a mano desde canales oficiales', systems: ['trolebus', 'metrobus', 'metro'], enabled: false, ...checks.admin };
-  checks['metrobus-gtfsrt'] = { name: 'Metrobús · feed oficial GTFS-RT', systems: ['metrobus'], ...checks['metrobus-gtfsrt'], enabled: mb.isPollingConfigured(mbCfg) || Boolean(env.INGEST_TOKEN) };
+  // Avisos y posiciones se registran por separado: recibir posiciones NO significa que se revisaron avisos.
+  checks['metrobus-gtfsrt'] = { name: 'Metrobús · avisos del feed oficial GTFS-RT', systems: ['metrobus'], ...checks['metrobus-gtfsrt'], enabled: Boolean(mbCfg.alertsUrl || env.INGEST_TOKEN) };
+  checks['metrobus-gps'] = { name: 'Metrobús · posiciones GPS del feed oficial', systems: [], ...checks['metrobus-gps'], enabled: Boolean(mbCfg.vehiclesUrl || env.INGEST_TOKEN) };
   checks.incidentes = { name: 'incidentesmovilidad.cdmx.gob.mx (estado oficial del servicio)', systems: ['metro', 'trolebus', 'metrobus'], ...checks.incidentes, enabled: incidentes.isEnabled(env) };
   store.write('checks', checks);
 
@@ -79,7 +81,7 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
   function ingestVehicles(feed) {
     const v = mb.vehiclesFromFeed(feed, matchRoute);
     runtime.vehicles = { ...v, receivedAt: new Date().toISOString() };
-    markCheck('metrobus-gtfsrt', true);
+    markCheck('metrobus-gps', true);
   }
   function ingestAlerts(feed) {
     replaceOrigin('metrobus-gtfsrt', mb.alertsFromFeed(feed, matchRoute).map((a) => normalizeAlert(a, 'metrobus-gtfsrt')));
@@ -88,7 +90,7 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
 
   async function pollVehicles() {
     if (!mbCfg.vehiclesUrl) return;
-    try { ingestVehicles(await mb.fetchFeed(mbCfg.vehiclesUrl, mbCfg)); } catch (e) { markCheck('metrobus-gtfsrt', false, e.message); }
+    try { ingestVehicles(await mb.fetchFeed(mbCfg.vehiclesUrl, mbCfg)); } catch (e) { markCheck('metrobus-gps', false, e.message); }
   }
 
   async function tick() {
@@ -110,8 +112,9 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
     arr.push(now); rate.set(ip, arr); return false;
   }
 
+  const SECURITY_HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'x-frame-options': 'DENY', 'content-security-policy': "frame-ancestors 'none'" };
   const json = (res, code, body, headers = {}) => {
-    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SECURITY_HEADERS, ...headers });
     res.end(JSON.stringify(body));
   };
   const readBody = (req, limit = 64 * 1024) => new Promise((resolve, reject) => {
@@ -131,7 +134,9 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
   const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain' };
   function serveStatic(req, res, pathname) {
     if (!fs.existsSync(distDir)) return json(res, 503, { error: 'Falta compilar la app: npm run build' });
-    let file = path.normalize(path.join(distDir, decodeURIComponent(pathname)));
+    let decoded;
+    try { decoded = decodeURIComponent(pathname); } catch { return json(res, 400, { error: 'ruta inválida' }); }
+    let file = path.normalize(path.join(distDir, decoded));
     if (!file.startsWith(distDir)) return json(res, 400, { error: 'ruta inválida' });
     if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) file = path.join(distDir, 'index.html');
     const ext = path.extname(file);
@@ -139,7 +144,7 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
     res.writeHead(200, {
       'content-type': MIME[ext] || 'application/octet-stream',
       'cache-control': noCache ? 'no-cache' : 'public, max-age=31536000, immutable',
-      'x-content-type-options': 'nosniff',
+      ...SECURITY_HEADERS,
     });
     fs.createReadStream(file).pipe(res);
   }
@@ -149,7 +154,8 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
   async function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const p = url.pathname;
-    const ip = (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    // X-Forwarded-For solo se cree si el servidor está detrás de un proxy declarado; si no, cualquiera lo falsifica.
+    const ip = (env.TRUST_PROXY === '1' && req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0] : req.socket.remoteAddress || '').trim();
     try {
       if (req.method === 'GET' && p === '/api/health') return json(res, 200, { ok: true });
 
@@ -192,13 +198,18 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
       if (req.method === 'GET' && p === '/api/metrobus/vehicles') {
         const line = url.searchParams.get('line');
         const info = liveInfo();
-        const vehicles = info.live ? runtime.vehicles.vehicles.filter((v) => !line || v.lineId === line) : [];
+        const nowS = Date.now() / 1000;
+        const vehicles = info.live
+          ? runtime.vehicles.vehicles.filter((v) => (!line || v.lineId === line) && (!v.timestamp || nowS - v.timestamp <= mb.VEHICLE_MAX_AGE_S))
+          : [];
         return json(res, 200, { ...info, vehicles });
       }
 
       if (req.method === 'GET' && p === '/api/push/key') return json(res, 200, { publicKey: vapidPublic });
       if (req.method === 'POST' && p === '/api/push/subscribe') {
+        if (limited(`sub:${ip}`, 20)) return json(res, 429, { error: 'Demasiadas solicitudes. Intenta en unos minutos.' });
         const b = await readJson(req);
+        if (push.count() >= (Number(env.MAX_SUBSCRIPTIONS) || 5000) && !push.find(b.subscription?.endpoint || '')) return json(res, 503, { error: 'El servidor alcanzó el máximo de dispositivos suscritos.' });
         const lines = (b.lines || []).filter((id) => lineIds.has(id));
         const id = push.upsert(b.subscription, lines);
         return json(res, 201, { id, lines });
@@ -255,12 +266,13 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
   function liveInfo() {
     const ts = runtime.vehicles.feedTimestamp;
     const age = ts ? Math.round(Date.now() / 1000 - ts) : null;
+    const clockAhead = age != null && age < -mb.MAX_CLOCK_SKEW_S;
     return {
-      configured: checks['metrobus-gtfsrt'].enabled,
-      live: age != null && age <= mb.LIVE_MAX_AGE_S,
+      configured: checks['metrobus-gps'].enabled,
+      live: age != null && !clockAhead && age <= mb.LIVE_MAX_AGE_S,
       feedTimestamp: ts ? new Date(ts * 1000).toISOString() : null,
       ageSeconds: age,
-      lastError: checks['metrobus-gtfsrt'].lastError || null,
+      lastError: clockAhead ? `La hora del feed va ${-age} s adelantada respecto al servidor; no se muestra como en vivo.` : checks['metrobus-gps'].lastError || null,
     };
   }
 

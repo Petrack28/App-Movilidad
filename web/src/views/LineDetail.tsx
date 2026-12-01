@@ -4,7 +4,7 @@ import type { Catalog, Line } from '../lib/types';
 import { usePrefs, setPrefs, getPrefs } from '../lib/storage';
 import { useReports, useVehicles, updatePushLines, type StatusState } from '../lib/api';
 import { navigate } from '../lib/router';
-import { fmtGtfsDate, minutes } from '../lib/time';
+import { fmtGtfsDate, fmtTime, minutes } from '../lib/time';
 import { Icon, LineBadge, SYS_NAME, Ext, fullName } from '../components/ui';
 import { EstimateCard, LineStatusSection, LinksRow, ReportsSection, OFFICIAL } from '../components/LineParts';
 
@@ -36,7 +36,8 @@ export function useLineSelection(line: Line) {
 export function DirectionToggle({ line, dir, setDir }: { line: Line; dir: number; setDir: (d: number) => void }) {
   if (line.directions.length < 2) {
     const d = line.directions[0];
-    return d ? <p className="small muted">Recorrido en un solo sentido: {d.from} → {d.to}.</p> : null;
+    if (!d) return null;
+    return <p className="small muted">{d.from === d.to ? `Circuito: sale de ${d.from} y regresa a ${d.to}.` : `Recorrido en un solo sentido: ${d.from} → ${d.to}.`}</p>;
   }
   return (
     <div className="seg" role="group" aria-label="Sentido">
@@ -132,8 +133,10 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
           <div className="row wrap" style={{ marginBottom: 10 }}>
             <h2 id="mapa-h" className="grow">Mapa</h2>
             {line.system === 'metrobus' && (live
-              ? <span className="chip live">GPS oficial Metrobús en vivo · {vehicles?.vehicles.length ?? 0} unidades</span>
-              : <span className="chip est">GPS de Metrobús no conectado</span>)}
+              ? <span className="chip live">GPS oficial Metrobús en vivo · {vehicles?.vehicles.length ?? 0} unidad{vehicles?.vehicles.length === 1 ? '' : 'es'}{vehicles?.feedTimestamp ? ` · ${fmtTime(vehicles.feedTimestamp)}` : ''}</span>
+              : <span className="chip est">{status.data?.metrobusLive.configured
+                ? `GPS de Metrobús sin datos recientes${status.data.metrobusLive.feedTimestamp ? ` (último a las ${fmtTime(status.data.metrobusLive.feedTimestamp)})` : ''}`
+                : 'GPS de Metrobús aún no conectado'}</span>)}
           </div>
           <Suspense fallback={<div className="map skeleton" />}>
             <MapView line={line} dir={dir} myStopId={stop?.id ?? null} onPickStop={pickStop} vehicles={vehiclesForDir} />

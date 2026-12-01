@@ -113,6 +113,8 @@ p { margin: 0; }
 .row { display: flex; align-items: center; gap: 10px; }
 .row.wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 0; }
+/* Títulos junto a etiquetas: nunca se aplastan; si no caben, la etiqueta baja de línea */
+.row.wrap > .grow { flex: 1 1 auto; min-width: min(100%, 12ch); }
 
 /* ---------- Distintivos ---------- */
 .badge {
@@ -159,7 +161,7 @@ p { margin: 0; }
 .line-item .title { font-weight: 700; overflow-wrap: anywhere; }
 .line-item .desc { font-size: 0.9rem; color: var(--text-2); overflow-wrap: anywhere; }
 
-.tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
 .tabs .btn { flex: none; min-height: var(--tap); padding: 8px 14px; border-radius: 999px; }
 .search { width: 100%; min-height: var(--tap); border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 10px 12px; font: inherit; }
 
