@@ -1,0 +1,416 @@
+{
+  "_comentario": "Correcciones manuales sobre el GTFS. Cada cambio lleva su fuente. No agregar datos sin fuente.",
+  "sources": {
+    "wiki-trole": {
+      "name": "Wikipedia (es): Trolebús de la Ciudad de México",
+      "url": "https://es.wikipedia.org/wiki/Troleb%C3%BAs_de_la_Ciudad_de_M%C3%A9xico",
+      "revision": "2026-10-05",
+      "official": false
+    },
+    "wiki-l10": {
+      "name": "Wikipedia (es): Línea 10 del Trolebús de la Ciudad de México",
+      "url": "https://es.wikipedia.org/wiki/L%C3%ADnea_10_del_Troleb%C3%BAs_de_la_Ciudad_de_M%C3%A9xico",
+      "official": false
+    },
+    "traspaso-2026-12-01": {
+      "name": "Documento de traspaso Monitoreo CDMX (verificación del 1 de diciembre de 2026)",
+      "url": null,
+      "official": false
+    },
+    "wiki-l11": {
+      "name": "Wikipedia (es): Línea 11 del Trolebús de la Ciudad de México",
+      "url": "https://es.wikipedia.org/wiki/L%C3%ADnea_11_del_Troleb%C3%BAs_de_la_Ciudad_de_M%C3%A9xico",
+      "revision": "2026-08-15",
+      "official": false
+    }
+  },
+  "lines": {
+    "trolebus-1": {
+      "notes": [
+        {
+          "text": "Conteo de paradas: el GTFS de SEMOVI registra 52 paradas de norte a sur y 43 de sur a norte, porque los sentidos no son simétricos (hay andenes separados por sentido). Otras fuentes dan cifras distintas, por ejemplo 52 y 44 en Wikipedia, y la versión anterior de esta app contaba 59 paradas en ambos sentidos frente a 33 estaciones agrupando andenes. Aquí se muestra la lista del GTFS.",
+          "sources": [
+            "gtfs",
+            "traspaso-2026-12-01"
+          ]
+        },
+        {
+          "text": "Los circuitos parciales que STE aplica en contingencias (por ejemplo Central del Norte–Dr. Pascua y Central del Sur–Glorieta del Tío Sam el 30 de noviembre de 2026) cambian de un día a otro. La app solo los muestra cuando vienen de un aviso vigente.",
+          "sources": [
+            "traspaso-2026-12-01"
+          ]
+        }
+      ],
+      "frequencyNotes": [
+        {
+          "text": "Fuentes no oficiales consultadas el 1 de diciembre de 2026 no coinciden: Transit indica paso cada ~8 min y Moovit cada ~20 min. Ambas pueden ser ciertas en franjas distintas.",
+          "sources": [
+            "traspaso-2026-12-01"
+          ]
+        }
+      ]
+    },
+    "trolebus-10": {
+      "longName": "Constitución de 1917 – Santa Marta (Trolebús Elevado)",
+      "terminals": [
+        "Constitución de 1917",
+        "Santa Marta"
+      ],
+      "appendStops": {
+        "towardEnd": "Acahualtepec",
+        "stop": {
+          "name": "Santa Marta",
+          "lat": 19.360311,
+          "lon": -98.995568,
+          "note": "Inaugurada el 18 de mayo de 2025. No está en el GTFS publicado; la ubicación aproximada viene de Wikipedia y no hay tiempo de recorrido.",
+          "approx": true
+        }
+      },
+      "notes": [
+        {
+          "text": "El GTFS de SEMOVI (archivos de febrero de 2026) aún describe la línea hasta Acahualtepec. La estación Santa Marta abrió el 18 de mayo de 2025, según Wikipedia; se agrega con ubicación aproximada y sin tiempo de recorrido.",
+          "sources": [
+            "gtfs",
+            "wiki-l10"
+          ]
+        }
+      ]
+    },
+    "trolebus-12": {
+      "longName": "Tasqueña – Perisur"
+    },
+    "trolebus-11": {
+      "manual": true,
+      "longName": "Santa Marta – Chalco",
+      "terminals": [
+        "Santa Marta",
+        "Chalco"
+      ],
+      "notes": [
+        {
+          "text": "La Línea 11 no está en el GTFS de SEMOVI. Estaciones, orden y ubicación vienen de Wikipedia (fuente no oficial): las ubicaciones son aproximadas y no hay tiempos de recorrido ni frecuencias programadas.",
+          "sources": [
+            "wiki-l11"
+          ]
+        },
+        {
+          "text": "15 estaciones: 12 en servicio y 3 que aún no abren (Teotongo, La Virgen y Xico). Wikipedia lista Teotongo antes que La Virgen, pero sus coordenadas sugieren el orden inverso; se respeta la lista.",
+          "sources": [
+            "wiki-l11",
+            "traspaso-2026-12-01"
+          ]
+        },
+        {
+          "text": "Inició operaciones el 18 de mayo de 2025.",
+          "sources": [
+            "wiki-l11"
+          ]
+        }
+      ],
+      "directions": [
+        {
+          "dir": 0,
+          "headsign": "Chalco",
+          "from": "Santa Marta",
+          "to": "Chalco",
+          "stops": [
+            {
+              "id": "trolebus-11-santa-marta",
+              "name": "Santa Marta",
+              "lat": 19.360311,
+              "lon": -98.995568,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-teotongo",
+              "name": "Teotongo",
+              "lat": 19.337368,
+              "lon": -98.974564,
+              "t": null,
+              "approx": true,
+              "status": "pending",
+              "note": "Aún no abre, según Wikipedia (revisión del 15 de agosto de 2026) y la verificación del 1 de diciembre de 2026."
+            },
+            {
+              "id": "trolebus-11-la-virgen",
+              "name": "La Virgen",
+              "lat": 19.344697,
+              "lon": -98.980445,
+              "t": null,
+              "approx": true,
+              "status": "pending",
+              "note": "Aún no abre, según Wikipedia (revisión del 15 de agosto de 2026) y la verificación del 1 de diciembre de 2026."
+            },
+            {
+              "id": "trolebus-11-xico",
+              "name": "Xico",
+              "lat": 19.330656,
+              "lon": -98.967014,
+              "t": null,
+              "approx": true,
+              "status": "pending",
+              "note": "Aún no abre, según Wikipedia (revisión del 15 de agosto de 2026) y la verificación del 1 de diciembre de 2026."
+            },
+            {
+              "id": "trolebus-11-parque-de-la-mujer",
+              "name": "Parque de la Mujer",
+              "lat": 19.323138,
+              "lon": -98.9579,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-cuauhtémoc",
+              "name": "Cuauhtémoc",
+              "lat": 19.313847,
+              "lon": -98.946633,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-puente-rojo",
+              "name": "Puente Rojo",
+              "lat": 19.307164,
+              "lon": -98.939144,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-puente-blanco",
+              "name": "Puente Blanco",
+              "lat": 19.30034,
+              "lon": -98.930812,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-parque-tejones",
+              "name": "Parque Tejones",
+              "lat": 19.294,
+              "lon": -98.923316,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-unión-de-guadalupe",
+              "name": "Unión de Guadalupe",
+              "lat": 19.286,
+              "lon": -98.915169,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-la-covadonga",
+              "name": "La Covadonga",
+              "lat": 19.276003,
+              "lon": -98.907602,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-ejidal",
+              "name": "Ejidal",
+              "lat": 19.265916,
+              "lon": -98.897351,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-josé-maría-martínez",
+              "name": "José María Martínez",
+              "lat": 19.272156,
+              "lon": -98.889394,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-amalinalco",
+              "name": "Amalinalco",
+              "lat": 19.278812,
+              "lon": -98.882255,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-chalco",
+              "name": "Chalco",
+              "lat": 19.283944,
+              "lon": -98.882449,
+              "t": null,
+              "approx": true
+            }
+          ],
+          "variants": 1
+        },
+        {
+          "dir": 1,
+          "headsign": "Santa Marta",
+          "from": "Chalco",
+          "to": "Santa Marta",
+          "stops": [
+            {
+              "id": "trolebus-11-chalco",
+              "name": "Chalco",
+              "lat": 19.283944,
+              "lon": -98.882449,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-amalinalco",
+              "name": "Amalinalco",
+              "lat": 19.278812,
+              "lon": -98.882255,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-josé-maría-martínez",
+              "name": "José María Martínez",
+              "lat": 19.272156,
+              "lon": -98.889394,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-ejidal",
+              "name": "Ejidal",
+              "lat": 19.265916,
+              "lon": -98.897351,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-la-covadonga",
+              "name": "La Covadonga",
+              "lat": 19.276003,
+              "lon": -98.907602,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-unión-de-guadalupe",
+              "name": "Unión de Guadalupe",
+              "lat": 19.286,
+              "lon": -98.915169,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-parque-tejones",
+              "name": "Parque Tejones",
+              "lat": 19.294,
+              "lon": -98.923316,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-puente-blanco",
+              "name": "Puente Blanco",
+              "lat": 19.30034,
+              "lon": -98.930812,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-puente-rojo",
+              "name": "Puente Rojo",
+              "lat": 19.307164,
+              "lon": -98.939144,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-cuauhtémoc",
+              "name": "Cuauhtémoc",
+              "lat": 19.313847,
+              "lon": -98.946633,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-parque-de-la-mujer",
+              "name": "Parque de la Mujer",
+              "lat": 19.323138,
+              "lon": -98.9579,
+              "t": null,
+              "approx": true
+            },
+            {
+              "id": "trolebus-11-xico",
+              "name": "Xico",
+              "lat": 19.330656,
+              "lon": -98.967014,
+              "t": null,
+              "approx": true,
+              "status": "pending",
+              "note": "Aún no abre, según Wikipedia (revisión del 15 de agosto de 2026) y la verificación del 1 de diciembre de 2026."
+            },
+            {
+              "id": "trolebus-11-la-virgen",
+              "name": "La Virgen",
+              "lat": 19.344697,
+              "lon": -98.980445,
+              "t": null,
+              "approx": true,
+              "status": "pending",
+              "note": "Aún no abre, según Wikipedia (revisión del 15 de agosto de 2026) y la verificación del 1 de diciembre de 2026."
+            },
+            {
+              "id": "trolebus-11-teotongo",
+              "name": "Teotongo",
+              "lat": 19.337368,
+              "lon": -98.974564,
+              "t": null,
+              "approx": true,
+              "status": "pending",
+              "note": "Aún no abre, según Wikipedia (revisión del 15 de agosto de 2026) y la verificación del 1 de diciembre de 2026."
+            },
+            {
+              "id": "trolebus-11-santa-marta",
+              "name": "Santa Marta",
+              "lat": 19.360311,
+              "lon": -98.995568,
+              "t": null,
+              "approx": true
+            }
+          ],
+          "variants": 1
+        }
+      ]
+    },
+    "trolebus-13": {
+      "longName": "Constitución de 1917 – Mixcoac",
+      "terminals": [
+        "Constitución de 1917",
+        "Mixcoac"
+      ],
+      "forceNoStops": true,
+      "notes": [
+        {
+          "text": "El GTFS de SEMOVI incluye la Línea 13 sin lista de paradas (datos incompletos). Por eso no se muestran estaciones ni mapa de paradas.",
+          "sources": [
+            "gtfs"
+          ]
+        },
+        {
+          "text": "Terminales según Wikipedia; no confirmadas en una fuente oficial.",
+          "sources": [
+            "wiki-trole"
+          ]
+        }
+      ]
+    },
+    "metro-1": {
+      "notes": [
+        {
+          "text": "Cualquier reapertura o cierre de tramos de la Línea 1 solo se muestra si viene de un aviso oficial vigente.",
+          "sources": [
+            "traspaso-2026-12-01"
+          ]
+        }
+      ]
+    }
+  }
+}
