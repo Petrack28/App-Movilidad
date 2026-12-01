@@ -4,3 +4,4 @@ data/raw/
 data/state/
 .env
 *.log
+web/dist-demo/

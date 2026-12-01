@@ -7,6 +7,7 @@ import { fmtDate, fmtDateTime, fmtGtfsDate } from '../lib/time';
 import { Ext, SYS_NAME } from '../components/ui';
 import { OFFICIAL } from '../components/LineParts';
 import { pushLines } from './LineDetail';
+import { DEMO } from '../lib/router';
 
 export default function About({ catalog, status }: { catalog: Catalog; status: StatusState }) {
   const [prefs, setPrefs] = usePrefs();
@@ -41,8 +42,9 @@ export default function About({ catalog, status }: { catalog: Catalog; status: S
         <div className="card stack">
           <p className="small">Te avisamos cuando cambia el estado de tu línea o de tus favoritas, por ejemplo cuando aparece un aviso de corte. Las alertas salen de las fuentes revisadas por el servidor.</p>
           <p className="small muted">Líneas que sigues: {followed.map((l) => `${SYS_NAME[l!.system]} ${l!.name}`).join(', ')}.</p>
-          {!pushSupported() && <p className="small">Este navegador no permite notificaciones. {standalone ? '' : 'En Android, instala la app desde el menú del navegador (Agregar a pantalla de inicio) y vuelve a intentar.'}</p>}
-          <div className="btn-row">
+          {DEMO && <p className="small"><strong>En la versión demo no hay notificaciones:</strong> necesitan el servidor y la app instalada.</p>}
+          {!DEMO && !pushSupported() && <p className="small">Este navegador no permite notificaciones. {standalone ? '' : 'En Android, instala la app desde el menú del navegador (Agregar a pantalla de inicio) y vuelve a intentar.'}</p>}
+          {!DEMO && <div className="btn-row">
             {!prefs.notify ? (
               <button type="button" className="btn primary" disabled={busy || !pushSupported()} onClick={() => run(async () => { await enablePush(pushLines()); setPrefs((p) => ({ ...p, notify: true })); }, 'Notificaciones activadas.')}>Activar notificaciones</button>
             ) : (
@@ -51,7 +53,7 @@ export default function About({ catalog, status }: { catalog: Catalog; status: S
                 <button type="button" className="btn" disabled={busy} onClick={() => run(async () => { await disablePush(); setPrefs((p) => ({ ...p, notify: false })); }, 'Notificaciones desactivadas.')}>Desactivar</button>
               </>
             )}
-          </div>
+          </div>}
           {msg && <p className="small" role="status">{msg}</p>}
         </div>
       </section>
@@ -74,7 +76,7 @@ export default function About({ catalog, status }: { catalog: Catalog; status: S
           {Object.entries(catalog.sources).filter(([id]) => id !== 'gtfs').map(([id, s]) => (
             <p key={id}>{s.url ? <Ext href={s.url}>{s.name}</Ext> : s.name}{s.revision ? ` (revisión del ${fmtDate(s.revision + 'T12:00:00-06:00')})` : ''} · {s.official ? 'oficial' : 'no oficial'}.</p>
           ))}
-          <p>Fuentes que revisa el servidor:</p>
+          <p>Fuentes que revisa el servidor:{DEMO ? ' en la versión demo no hay servidor, así que no se revisa ninguna.' : ''}</p>
           <ul>
             {(status.data?.sources ?? []).map((s) => (
               <li key={s.id}>{s.name}: {s.enabled ? (s.lastOkAt ? `última revisión correcta ${fmtDateTime(s.lastOkAt)}` : 'activa, sin revisión correcta aún') : 'no activa'}{s.lastError ? ` · último error: ${s.lastError}` : ''}</li>

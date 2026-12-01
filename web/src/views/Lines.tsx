@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Catalog, System } from '../lib/types';
-import { linkProps, useRestoreScroll } from '../lib/router';
+import { currentSearch, linkProps, replaceSearch, useRestoreScroll } from '../lib/router';
 import type { StatusState } from '../lib/api';
 import { LineBadge, StatusChip, SYS_NAME } from '../components/ui';
 
@@ -8,7 +8,7 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 type Filter = System | 'todas';
 
 export default function Lines({ catalog, status }: { catalog: Catalog; status: StatusState }) {
-  const params = new URLSearchParams(location.search);
+  const params = currentSearch();
   const ss = (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } };
   const valid = (f: string | null): f is Filter => !!f && ['todas', 'trolebus', 'metrobus', 'metro'].includes(f);
   const fromUrl = params.get('sistema'), saved = ss('lines-filter');
@@ -17,9 +17,7 @@ export default function Lines({ catalog, status }: { catalog: Catalog; status: S
   const [q, setQ] = useState(() => ss('lines-q') || '');
   useEffect(() => { try { sessionStorage.setItem('lines-filter', filter); sessionStorage.setItem('lines-q', q); } catch { /* */ } }, [filter, q]);
   useEffect(() => {
-    const u = new URL(location.href);
-    if (filter === 'todas') u.searchParams.delete('sistema'); else u.searchParams.set('sistema', filter);
-    history.replaceState(history.state, '', u.pathname + u.search);
+    replaceSearch('/lineas', filter === 'todas' ? '' : `?sistema=${filter}`);
   }, [filter]);
   useEffect(() => { document.title = 'Líneas · Monitoreo CDMX'; }, []);
   useRestoreScroll(true);

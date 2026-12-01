@@ -54,6 +54,10 @@ Si consigues un GTFS más reciente, desde México en el portal de Datos Abiertos
 
 Toda corrección manual va en `data/overrides.json` **con su fuente**. No se agregan datos sin fuente.
 
+## Versión demo (sin servidor)
+
+`npm run demo` arma `web/dist-demo/page.html` con `data/` al lado: la misma app en una sola página, con navegación por `#` (por ejemplo `#linea-trolebus-1`), sin service worker y sin mapa de calles. Funcionan las líneas, paradas, sentidos, mi parada, estimación por horario, mapa y favoritas. Avisos, reportes, notificaciones y GPS necesitan el servidor y la demo lo indica.
+
 ## Configuración (variables de entorno)
 
 Copia `.env.example`. Ninguna clave va en el código ni en el repositorio.

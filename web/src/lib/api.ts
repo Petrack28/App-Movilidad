@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import type { Catalog, Line, Report, StatusResponse, Vehicle } from './types';
 import { cacheGet, cacheSet } from './storage';
+import { DEMO } from './router';
+
+// Datos estáticos junto a la app: '/data/…' en la app instalable, './data/…' en la demo publicada.
+const DATA = `${import.meta.env.BASE_URL}data`;
+export const DEMO_MSG = 'No disponible en la versión demo: necesita el servidor de Monitoreo CDMX.';
 
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { accept: 'application/json', ...(init?.headers || {}) } });
@@ -15,7 +20,7 @@ async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 // ---------- Catálogo ----------
 let catalogPromise: Promise<Catalog> | null = null;
 export function loadCatalog() {
-  catalogPromise ||= getJson<Catalog>('/data/catalog.json').catch((e) => { catalogPromise = null; throw e; });
+  catalogPromise ||= getJson<Catalog>(`${DATA}/catalog.json`).catch((e) => { catalogPromise = null; throw e; });
   return catalogPromise;
 }
 
@@ -33,7 +38,7 @@ export function useCatalog() {
 const shapeCache = new Map<string, Promise<{ dir: number; path: [number, number][] | null }[]>>();
 export function loadShape(line: Line) {
   if (!line.hasShape) return Promise.resolve([]);
-  if (!shapeCache.has(line.id)) shapeCache.set(line.id, getJson<{ dir: number; path: [number, number][] | null }[]>(`/data/shapes/${line.id}.json`).catch((e) => { shapeCache.delete(line.id); throw e; }));
+  if (!shapeCache.has(line.id)) shapeCache.set(line.id, getJson<{ dir: number; path: [number, number][] | null }[]>(`${DATA}/shapes/${line.id}.json`).catch((e) => { shapeCache.delete(line.id); throw e; }));
   return shapeCache.get(line.id)!;
 }
 
@@ -57,6 +62,7 @@ export function useStatus(intervalMs = 60_000): StatusState {
   const busy = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (DEMO) { setLoading(false); return; } // sin servidor: no hay avisos que consultar
     if (busy.current) return;
     busy.current = true; setLoading(true);
     try {
@@ -89,10 +95,12 @@ export function useReports(lineId: string) {
   const [reports, setReports] = useState<Report[]>([]);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => {
+    if (DEMO) return;
     getJson<{ reports: Report[] }>(`/api/reports?line=${encodeURIComponent(lineId)}`).then((r) => { setReports(r.reports); setError(null); }, (e) => setError(e.message));
   }, [lineId]);
   useEffect(() => { load(); const id = setInterval(load, 60_000); return () => clearInterval(id); }, [load]);
   const submit = async (body: Partial<Report>) => {
+    if (DEMO) throw new Error(DEMO_MSG);
     const r = await getJson<{ report: Report }>('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, lineId }) });
     setReports((prev) => [r.report, ...prev]);
   };
@@ -103,7 +111,7 @@ export function useReports(lineId: string) {
 export function useVehicles(line: Line | null, enabled: boolean) {
   const [state, setState] = useState<{ live: boolean; configured: boolean; vehicles: Vehicle[]; feedTimestamp: string | null } | null>(null);
   useEffect(() => {
-    if (!line || line.system !== 'metrobus' || !enabled) { setState(null); return; }
+    if (DEMO || !line || line.system !== 'metrobus' || !enabled) { setState(null); return; }
     let stop = false;
     const load = () => getJson<{ live: boolean; configured: boolean; vehicles: Vehicle[]; feedTimestamp: string | null }>(`/api/metrobus/vehicles?line=${line.id}`)
       .then((r) => !stop && setState(r), () => !stop && setState(null));
@@ -121,7 +129,7 @@ function b64ToUint8(b64: string) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+export const pushSupported = () => !DEMO && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 export async function enablePush(lines: string[]) {
   if (!pushSupported()) throw new Error('Este navegador no permite notificaciones push. Instala la app en la pantalla de inicio y vuelve a intentar.');

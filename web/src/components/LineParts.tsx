@@ -3,6 +3,8 @@ import type { Alert, Catalog, Line, LineState, Report, Stop, StatusResponse } fr
 import { estimate, fmtHeadway } from '../lib/schedule';
 import { ago, fmtDateTime, fmtGtfsDate, fmtTime, hhmm, minutes } from '../lib/time';
 import { Ext, StatusChip, SYS_NAME } from './ui';
+import { DEMO } from '../lib/router';
+import { DEMO_MSG } from '../lib/api';
 
 // ---------- Canales oficiales (URLs de agency.txt del GTFS; X de Metro según el traspaso) ----------
 export const OFFICIAL: Record<Line['system'], { name: string; url: string }[]> = {
@@ -84,9 +86,10 @@ export function LineStatusSection({ line, status, fetchedAt, offline }: { line: 
       <h2 id="estado-h">Estado de esta línea</h2>
       <div className="card stack">
         <div className="row wrap"><StatusChip state={state} />{fetchedAt && <span className="small muted">Consultado a las {fmtTime(fetchedAt)}{offline ? ' · sin conexión, se muestra la última copia' : ''}</span>}</div>
-        {!status && <p className="muted">No se pudo consultar el estado. {offline ? 'Sin conexión.' : ''}</p>}
+        {!status && DEMO && <p className="small">En la versión demo no hay servidor que revise avisos. Antes de salir, consulta: {OFFICIAL[line.system].map((o, i) => <span key={o.url}>{i ? ' · ' : ''}<Ext href={o.url}>{o.name}</Ext></span>)}.</p>}
+        {!status && !DEMO && <p className="muted">No se pudo consultar el estado. {offline ? 'Sin conexión.' : ''}</p>}
         {state === 'sin-avisos' && <p className="small">No se localizaron avisos en las fuentes revisadas{st?.lastCheckedAt ? ` a las ${fmtTime(st.lastCheckedAt)}` : ''}. Eso no garantiza que el servicio sea normal.</p>}
-        {state === 'sin-revision' && !alerts.length && (
+        {state === 'sin-revision' && !alerts.length && status && (
           <p className="small">
             {sources.length ? 'Las fuentes automáticas no respondieron en la última revisión.' : `Por ahora no hay una fuente oficial de ${SYS_NAME[line.system]} que se pueda revisar de forma automática.`}{' '}
             Antes de salir, consulta: {OFFICIAL[line.system].map((o, i) => <span key={o.url}>{i ? ' · ' : ''}<Ext href={o.url}>{o.name}</Ext></span>)}.
@@ -134,7 +137,8 @@ export function ReportsSection({ line, dir, stop, reports, error, submit }: {
       <h2 id="rep-h">Reportes de usuarios</h2>
       <div className="card stack">
         <p className="small muted">Reportes de otras personas. No están verificados y no cambian el estado oficial. Duran 60 minutos.</p>
-        {reports.length === 0 && <p className="small">Sin reportes en la última hora.</p>}
+        {DEMO && <p className="small">{DEMO_MSG}</p>}
+        {!DEMO && reports.length === 0 && <p className="small">Sin reportes en la última hora.</p>}
         {reports.slice(0, 8).map((r) => (
           <div key={r.id} className="small">
             <strong>{KIND_LABEL[r.kind]}</strong>{r.stopName ? ` en ${r.stopName}` : ''}{r.dir != null ? ` (hacia ${line.directions.find((d) => d.dir === r.dir)?.to ?? '—'})` : ''} · <span className="muted">{ago(r.createdAt)}</span>
@@ -142,13 +146,13 @@ export function ReportsSection({ line, dir, stop, reports, error, submit }: {
           </div>
         ))}
         {error && <p className="small muted">No se pudieron cargar los reportes ({error}).</p>}
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        {!DEMO && <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="small" style={{ marginBottom: 6 }}>Reportar {stop ? <>en <strong>{stop.name}</strong></> : 'en esta línea'}:</legend>
           <div className="report-kinds">
             {KINDS.map((k) => <button key={k.id} type="button" className="btn" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}>{k.label}</button>)}
           </div>
-        </fieldset>
-        {kind && (
+        </fieldset>}
+        {!DEMO && kind && (
           <>
             <label className="small" htmlFor="rep-text">Comentario (opcional)</label>
             <textarea id="rep-text" maxLength={280} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ej.: pasó hace 2 min, venía lleno" />

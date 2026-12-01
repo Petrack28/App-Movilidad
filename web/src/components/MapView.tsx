@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import type { Line, Vehicle } from '../lib/types';
 import { loadShape } from '../lib/api';
 import { fmtTime, minutes } from '../lib/time';
+import { DEMO } from '../lib/router';
 
 // Margen para que la ventana emergente no quede bajo los botones de zoom (arriba a la izquierda)
 const POPUP_OPTS: L.PopupOptions = { closeButton: true, autoPanPaddingTopLeft: L.point(64, 24), autoPanPaddingBottomRight: L.point(16, 24) };
@@ -33,7 +34,8 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
     if (!el.current || map.current) return;
     const m = L.map(el.current, { zoomControl: true, attributionControl: true, scrollWheelZoom: false, tapTolerance: 20 });
     m.attributionControl.setPrefix(false);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // En la demo publicada no se pueden cargar imágenes de otros sitios: sin mapa base de calles.
+    if (!DEMO) L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
     }).addTo(m);
@@ -136,6 +138,7 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
       <div ref={el} className={`map${small ? ' small' : ''}`} role="region" aria-label={`Mapa de ${line.name}. La lista de paradas de abajo tiene la misma información.`} />
       <div className="map-legend">
         <span className="chip est">Mapa del recorrido programado · no muestra unidades en vivo{vehicles?.length ? ' (excepto GPS Metrobús)' : ''}</span>
+        {DEMO && <span>En la demo no se muestra el mapa de calles: solo el trazo y las paradas.</span>}
         {shapeError && <span>No se pudo cargar el trazo; se muestran solo las paradas.</span>}
         {shapes && !shapes.some((s) => s.path) && hasCoords && <span>Sin trazo publicado: se muestran solo las paradas.</span>}
         {line.directions.some((d) => d.stops.some((s) => s.approx)) && <span>Ubicaciones con borde punteado: aproximadas.</span>}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useCatalog, useStatus } from './lib/api';
-import { goBack, linkProps, usePath } from './lib/router';
+import { DEMO, goBack, linkProps, usePath } from './lib/router';
 import { fmtTime } from './lib/time';
 import { Icon } from './components/ui';
 import Home from './views/Home';
@@ -41,16 +41,21 @@ export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; a
         <h1>
           Monitoreo CDMX
           <span className="sub">
-            {status.fetchedAt ? `Avisos consultados ${fmtTime(status.fetchedAt)}` : 'Consultando avisos…'}
+            {DEMO ? 'Versión demo · sin servidor' : status.fetchedAt ? `Avisos consultados ${fmtTime(status.fetchedAt)}` : 'Consultando avisos…'}
             {!online || status.offline ? ' · sin conexión' : ''}
           </span>
         </h1>
-        <button type="button" className="btn icon ghost" aria-label="Actualizar avisos" onClick={status.refresh} disabled={status.loading}><Icon name="refresh" /></button>
+        {!DEMO && <button type="button" className="btn icon ghost" aria-label="Actualizar avisos" onClick={status.refresh} disabled={status.loading}><Icon name="refresh" /></button>}
       </header>
 
       <p className="notice" role="note">
         <span>App no oficial. Para decisiones importantes consulta STE, Metrobús y Metro. <a {...linkProps('/acerca')}>Fuentes y canales oficiales</a></span>
       </p>
+      {DEMO && (
+        <p className="notice warn" role="note">
+          <span><strong>Versión demo.</strong> Funcionan las 32 líneas, paradas, sentidos, mi parada, estimación por horario, mapa y favoritas. Avisos, reportes, notificaciones y GPS de Metrobús necesitan el servidor y no están activos aquí.</span>
+        </p>
+      )}
       {updateSW?.needRefresh && (
         <p className="notice warn" role="status"><span className="grow">Hay una versión nueva de la app.</span> <button className="btn" onClick={updateSW.apply}>Actualizar</button></p>
       )}
