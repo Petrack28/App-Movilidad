@@ -7,6 +7,10 @@ import Home from './views/Home';
 import Lines from './views/Lines';
 import LineDetail from './views/LineDetail';
 import About from './views/About';
+import Trips from './views/Trips';
+import { activeTrip, getTrips, useTrips } from './lib/trips';
+import { initTripSync } from './lib/tripsSync';
+
 
 export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; apply: () => void } }) {
   const path = usePath();
@@ -19,9 +23,14 @@ export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; a
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
 
+  useEffect(() => { initTripSync(getTrips); }, []);
+  const tripList = useTrips();
+  const trip = activeTrip(tripList);
+  const tripLine = trip && catalog ? catalog.lines.find((l) => l.id === trip.lineId) : null;
+
   const lineMatch = path.match(/^\/linea\/([\w-]+)/);
   const line = lineMatch && catalog ? catalog.lines.find((l) => l.id === lineMatch[1]) : null;
-  const tab = path === '/' ? 'home' : path.startsWith('/linea') ? 'lines' : path.startsWith('/acerca') ? 'about' : 'home';
+  const tab = path === '/' ? 'home' : path.startsWith('/linea') ? 'lines' : path.startsWith('/acerca') ? 'about' : path.startsWith('/recorridos') ? 'trips' : 'home';
 
   let view: React.ReactNode;
   if (error) view = <div className="card stack section"><p>No se pudo cargar el catálogo de líneas ({error}).</p><button className="btn primary" onClick={retry}>Reintentar</button></div>;
@@ -30,6 +39,7 @@ export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; a
   else if (path === '/lineas') view = <Lines catalog={catalog} status={status} />;
   else if (lineMatch) view = line ? <LineDetail key={line.id} catalog={catalog} line={line} status={status} /> : <div className="card section">Esa línea no existe. <a {...linkProps('/lineas')}>Ver todas las líneas</a></div>;
   else if (path === '/acerca') view = <About catalog={catalog} status={status} />;
+  else if (path === '/recorridos') view = <Trips catalog={catalog} />;
   else view = <div className="card section">Página no encontrada. <a {...linkProps('/')}>Ir al inicio</a></div>;
 
   return (
@@ -60,12 +70,20 @@ export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; a
         <p className="notice warn" role="status"><span className="grow">Hay una versión nueva de la app.</span> <button className="btn" onClick={updateSW.apply}>Actualizar</button></p>
       )}
 
+      {trip && tripLine && path !== `/linea/${trip.lineId}` && (
+        <a className="trip-banner" {...linkProps(`/linea/${trip.lineId}`)}>
+          <span className="grow"><strong>Recorrido en curso · {tripLine.name}</strong>{trip.status === 'waiting' ? `Esperando en ${trip.originName}` : `A bordo hacia ${trip.toward}`}</span>
+          <span aria-hidden="true">›</span>
+        </a>
+      )}
+
       <main id="main">{view}</main>
 
       <nav className="bottom-nav" aria-label="Principal">
         <ul>
           <li><a {...linkProps('/')} aria-current={tab === 'home' ? 'page' : undefined}><Icon name="home" />Inicio</a></li>
           <li><a {...linkProps('/lineas')} aria-current={tab === 'lines' || path === '/lineas' ? 'page' : undefined}><Icon name="list" />Líneas</a></li>
+          <li><a {...linkProps('/recorridos')} aria-current={tab === 'trips' ? 'page' : undefined}><Icon name="route" />Recorridos</a></li>
           <li><a {...linkProps('/acerca')} aria-current={tab === 'about' ? 'page' : undefined}><Icon name="info" />Acerca</a></li>
         </ul>
       </nav>

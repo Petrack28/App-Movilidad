@@ -35,7 +35,7 @@ export function Ext({ href, children }: { href: string; children: ReactNode }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}<span className="visually-hidden"> (abre en otra pestaña)</span></a>;
 }
 
-export function Icon({ name, size = 22 }: { name: 'home' | 'list' | 'info' | 'star' | 'star-fill' | 'bell' | 'bell-off' | 'refresh' | 'back' | 'prev' | 'next' | 'map' | 'swap'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'list' | 'info' | 'star' | 'star-fill' | 'bell' | 'bell-off' | 'refresh' | 'back' | 'prev' | 'next' | 'map' | 'swap' | 'locate' | 'route'; size?: number }) {
   const p: Record<string, ReactNode> = {
     home: <path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,
     list: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -50,6 +50,8 @@ export function Icon({ name, size = 22 }: { name: 'home' | 'list' | 'info' | 'st
     next: <path d="m9 5 7 7-7 7" />,
     map: <path d="m9 4-6 2v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" />,
     swap: <path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3" />,
+    locate: <><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></>,
+    route: <><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" /></>,
   };
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

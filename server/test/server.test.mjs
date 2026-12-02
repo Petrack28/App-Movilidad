@@ -195,3 +195,21 @@ test('QA: entradas inválidas responden 4xx, no 500', async () => {
   const { errors } = await r.json();
   assert.ok(errors.some((e) => e.startsWith('expiresAt')) && errors.some((e) => e.startsWith('text')));
 });
+
+test('recorridos: el servidor guarda, devuelve y borra por dispositivo; rechaza datos inválidos', async () => {
+  const dev = 'dispositivo-prueba-1234';
+  const trip = { id: 'trip-1', v: 1, lineId: 'trolebus-1', dir: 0, toward: 'Central del Sur', originStopId: 'x', originName: 'X', originSeq: 0,
+    startedAt: new Date().toISOString(), boardedAt: new Date().toISOString(), endedAt: new Date().toISOString(), events: [], status: 'done', weekday: 0, hour: 8, updatedAt: new Date().toISOString() };
+  const postJ = (p, b) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await postJ('/api/trips', { deviceId: dev, trip })).status, 201);
+  let r = await (await fetch(`${base}/api/trips?device=${dev}`)).json();
+  assert.deepEqual(r.trips.map((t) => t.id), ['trip-1']);
+  r = await (await fetch(`${base}/api/trips?device=otro-dispositivo-99`)).json();
+  assert.equal(r.trips.length, 0, 'cada dispositivo ve solo los suyos');
+  assert.equal((await postJ('/api/trips', { deviceId: 'x', trip })).status, 400);
+  assert.equal((await postJ('/api/trips', { deviceId: dev, trip: { ...trip, lineId: 'no-existe' } })).status, 400);
+  assert.equal((await postJ('/api/trips', { deviceId: dev, trip: { ...trip, events: 'no' } })).status, 400);
+  assert.equal((await postJ('/api/trips/delete', { deviceId: dev, id: 'trip-1' })).status, 200);
+  r = await (await fetch(`${base}/api/trips?device=${dev}`)).json();
+  assert.equal(r.trips.length, 0);
+});

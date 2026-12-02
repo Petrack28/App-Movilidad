@@ -15,6 +15,8 @@ App instalable (PWA) para saber, antes de salir, cómo están **Trolebús, Metro
 - **GPS de Metrobús** (GTFS-RT oficial) en el mapa, solo cuando el feed está conectado y es reciente (≤ 2 min).
 - **Reportes de usuarios** por estación (no verificados, duran 60 min).
 - **Notificaciones push** cuando cambia el estado de tu línea o de tus favoritas.
+- **Mi ubicación en el mapa** (punto azul con precisión, centrar, parada más cercana). Solo con permiso del teléfono y solo cuando lo pides.
+- **Registro de recorridos:** "Estoy esperando" → "Ya subí" → paso por cada parada (automático con tu ubicación a ≤60 m y precisión ≤80 m, o con "Pasé por…") → "Me bajé". Se guarda la espera, el tiempo a bordo y el tiempo entre paradas frente a lo programado. **Mis recorridos** muestra promedios por día de la semana, por franja horaria y los tramos más lentos, y exporta CSV (una fila por tramo). Se guarda en el teléfono y se respalda en el servidor (`/api/trips`, por id aleatorio de dispositivo); no se guarda la ruta GPS.
 - **Sin conexión:** catálogo, paradas, estimación y última consulta de avisos con su hora real.
 - Accesibilidad: contraste ≥ 4.5:1 (claro y oscuro), objetivos táctiles ≥ 44 px y textos sin cortar a 390 px.
 
@@ -56,7 +58,7 @@ Toda corrección manual va en `data/overrides.json` **con su fuente**. No se agr
 
 ## Versión demo (sin servidor)
 
-`npm run demo` arma `web/dist-demo/page.html` con `data/` al lado: la misma app en una sola página, con navegación por `#` (por ejemplo `#linea-trolebus-1`), sin service worker y sin mapa de calles. Funcionan las líneas, paradas, sentidos, mi parada, estimación por horario, mapa y favoritas. Avisos, reportes, notificaciones y GPS necesitan el servidor y la demo lo indica.
+`npm run demo` arma `web/dist-demo/page.html` con `data/` al lado: la misma app en una sola página, con navegación por `#` (por ejemplo `#linea-trolebus-1`), sin service worker y sin mapa de calles. Funcionan las líneas, paradas, sentidos, mi parada, estimación por horario, mapa, favoritas y el registro de recorridos (marcando paradas a mano; los recorridos se guardan en la base de datos privada de la página, solo visible para la persona dueña). Avisos, reportes, notificaciones, GPS de Metrobús y tu ubicación necesitan el servidor o la app instalada, y la demo lo indica.
 
 ## Configuración (variables de entorno)
 

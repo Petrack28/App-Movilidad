@@ -27,7 +27,7 @@ const frameCss = `
   --st-avisos-bg: #3a2a08; --st-avisos-fg: #ffe1a3; --st-avisos-dot: #ffb020;
   --st-sin-avisos-bg: #14294a; --st-sin-avisos-fg: #c4dafc; --st-sin-avisos-dot: #6d9be0;
   --st-sin-revision-bg: #232b38; --st-sin-revision-fg: #cdd4df; --st-sin-revision-dot: #8c97a8;
-  --live-bg: #10331f; --live-fg: #b5ecc9;
+  --live-bg: #10331f; --live-fg: #b5ecc9; --chart-bar: #5b8def;
 }
 :root[data-theme='dark'] .sys-text { color: var(--text); }
 .app { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }

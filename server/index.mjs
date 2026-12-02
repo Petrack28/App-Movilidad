@@ -205,6 +205,37 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
         return json(res, 200, { ...info, vehicles });
       }
 
+      // ---------- Recorridos (copia de seguridad por dispositivo) ----------
+      if (p === '/api/trips' || p === '/api/trips/delete') {
+        const validDev = (d) => typeof d === 'string' && /^[\w-]{8,64}$/.test(d);
+        const all = store.read('trips', {});
+        if (req.method === 'GET' && p === '/api/trips') {
+          const dev = url.searchParams.get('device');
+          if (!validDev(dev)) return json(res, 400, { error: 'device inválido' });
+          return json(res, 200, { trips: Object.values(all[dev] || {}) });
+        }
+        if (req.method === 'POST') {
+          if (limited(`trips:${ip}`, 600)) return json(res, 429, { error: 'Demasiadas solicitudes. Intenta en unos minutos.' });
+          const b = await readJson(req);
+          if (!validDev(b.deviceId)) return json(res, 400, { error: 'deviceId inválido' });
+          const mine = all[b.deviceId] || {};
+          if (p === '/api/trips/delete') {
+            delete mine[String(b.id)]; all[b.deviceId] = mine; store.write('trips', all);
+            return json(res, 200, { ok: true });
+          }
+          const t = b.trip;
+          const okTrip = t && t.v === 1 && typeof t.id === 'string' && t.id.length <= 64 && lineIds.has(t.lineId)
+            && Array.isArray(t.events) && t.events.length <= 300 && ['waiting', 'riding', 'done'].includes(t.status)
+            && !Number.isNaN(new Date(t.startedAt).getTime());
+          if (!okTrip) return json(res, 400, { error: 'recorrido inválido' });
+          if (!mine[t.id] && Object.keys(mine).length >= 3000) return json(res, 507, { error: 'Límite de recorridos guardados para este dispositivo.' });
+          if (!all[b.deviceId] && Object.keys(all).length >= 5000) return json(res, 507, { error: 'El servidor alcanzó el límite de dispositivos.' });
+          mine[t.id] = { ...t, receivedAt: new Date().toISOString() };
+          all[b.deviceId] = mine; store.write('trips', all);
+          return json(res, 201, { ok: true });
+        }
+      }
+
       if (req.method === 'GET' && p === '/api/push/key') return json(res, 200, { publicKey: vapidPublic });
       if (req.method === 'POST' && p === '/api/push/subscribe') {
         if (limited(`sub:${ip}`, 20)) return json(res, 429, { error: 'Demasiadas solicitudes. Intenta en unos minutos.' });

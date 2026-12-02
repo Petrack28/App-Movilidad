@@ -39,6 +39,7 @@ export function ago(iso: string, now = Date.now()) {
 }
 
 export function minutes(secs: number) {
+  if (secs > 0 && secs < 30) return 'menos de 1 min';
   const m = Math.round(secs / 60);
   if (m < 60) return `${m} min`;
   return m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${Math.floor(m / 60)} h`;

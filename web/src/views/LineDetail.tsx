@@ -7,6 +7,9 @@ import { navigate } from '../lib/router';
 import { fmtGtfsDate, fmtTime, minutes } from '../lib/time';
 import { Icon, LineBadge, SYS_NAME, Ext, fullName } from '../components/ui';
 import { EstimateCard, LineStatusSection, LinksRow, ReportsSection, OFFICIAL } from '../components/LineParts';
+import TripPanel from '../components/TripPanel';
+import { activeTrip, useTrips } from '../lib/trips';
+import { fmtDistance, geoSupported, GEO_DEMO_MSG, nearest, useGeolocation } from '../lib/geo';
 
 const MapView = lazy(() => import('../components/MapView'));
 
@@ -54,7 +57,7 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
   const [prefs] = usePrefs();
   const { dir, d, stop, setDir, pickStop: rawPick } = useLineSelection(line);
   const [toast, setToast] = useState<string | null>(null);
-  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 4000); return () => clearTimeout(t); }, [toast]);
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 6000); return () => clearTimeout(t); }, [toast]);
   const pickStop = (stopId: string) => {
     rawPick(stopId);
     const s = d?.stops.find((x) => x.id === stopId);
@@ -80,6 +83,24 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
   };
 
   const vehiclesForDir = useMemo(() => vehicles?.live ? vehicles.vehicles : null, [vehicles]);
+
+  // Mi ubicación (solo si la persona la activa) y recorrido en curso en esta línea
+  const [showMe, setShowMe] = useState(false);
+  const [centerTick, setCenterTick] = useState(0);
+  const [geoNote, setGeoNote] = useState<string | null>(null);
+  const geo = useGeolocation(showMe);
+  const me = geo.status === 'ok' ? geo.fix : null;
+  const near = me && d ? nearest(me, d.stops) : null;
+  const tripList = useTrips();
+  const trip = activeTrip(tripList);
+  const tripHere = trip && trip.lineId === line.id ? trip : null;
+  useEffect(() => { if (tripHere && tripHere.dir !== dir) setDir(tripHere.dir); /* el recorrido manda el sentido */ }, [tripHere?.id]);
+  const passed = new Map((tripHere && tripHere.dir === dir ? tripHere.events : []).map((e) => [e.stopId, e]));
+  const toggleMe = () => {
+    if (!geoSupported()) { setGeoNote(GEO_DEMO_MSG); return; }
+    setGeoNote(null);
+    if (!showMe) { setShowMe(true); setCenterTick((n) => n + 1); } else setShowMe(false);
+  };
   const live = Boolean(vehicles?.live);
 
   return (
@@ -128,6 +149,11 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
         <EstimateCard line={line} dir={dir} stop={stop} catalog={catalog} />
       </section>
 
+      <section className="section" aria-labelledby="trip-h">
+        <h2 id="trip-h" className="visually-hidden">Registro de recorrido</h2>
+        <TripPanel line={line} dir={dir} stop={stop} catalog={catalog} onMessage={setToast} />
+      </section>
+
       {line.hasMap && (
         <section className="section" aria-labelledby="mapa-h">
           <div className="row wrap" style={{ marginBottom: 10 }}>
@@ -138,8 +164,16 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
                 ? `GPS de Metrobús sin datos recientes${status.data.metrobusLive.feedTimestamp ? ` (último a las ${fmtTime(status.data.metrobusLive.feedTimestamp)})` : ''}`
                 : 'GPS de Metrobús aún no conectado'}</span>)}
           </div>
+          <div className="btn-row" style={{ marginBottom: 8 }}>
+            <button type="button" className="btn" aria-pressed={showMe} onClick={toggleMe}><Icon name="locate" />{showMe ? 'Ocultar mi ubicación' : 'Mostrar mi ubicación'}</button>
+            {me && <button type="button" className="btn" onClick={() => setCenterTick((n) => n + 1)}>Centrar en mí</button>}
+          </div>
+          {geoNote && <p className="small" role="status" style={{ marginBottom: 8 }}>{geoNote}</p>}
+          {showMe && geo.status === 'waiting' && <p className="small muted" role="status" style={{ marginBottom: 8 }}>Buscando tu ubicación…</p>}
+          {showMe && geo.message && <p className="small" role="status" style={{ marginBottom: 8 }}>{geo.message}</p>}
+          {near && <p className="small" style={{ marginBottom: 8 }}>Parada más cercana en este sentido: <strong>{near.item.name}</strong>, a {fmtDistance(near.d)}.{near.item.id !== stop?.id && near.item.status !== 'pending' && <> <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => pickStop(near.item.id)}>Hacerla mi parada</button></>}</p>}
           <Suspense fallback={<div className="map skeleton" />}>
-            <MapView line={line} dir={dir} myStopId={stop?.id ?? null} onPickStop={pickStop} vehicles={vehiclesForDir} />
+            <MapView line={line} dir={dir} myStopId={stop?.id ?? null} onPickStop={pickStop} vehicles={vehiclesForDir} me={me} centerOnMe={centerTick} passedStopIds={[...passed.keys()]} />
           </Suspense>
         </section>
       )}
@@ -170,7 +204,9 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
                       {s.note && !pending && <span className="small muted" style={{ display: 'block' }}>{s.note}</span>}
                     </span>
                     {s.a11y && <span className="small muted" title="Accesible en silla de ruedas (GTFS)">♿<span className="visually-hidden">Accesible</span></span>}
-                    {s.t != null && i > 0 && <span className="stop-meta">{minutes(s.t)}</span>}
+                    {passed.has(s.id)
+                      ? <span className="stop-meta passed">✓ {fmtTime(passed.get(s.id)!.at)}<span className="visually-hidden"> registrada</span></span>
+                      : s.t != null && i > 0 && <span className="stop-meta">{minutes(s.t)}</span>}
                   </button>
                 </li>
               );
