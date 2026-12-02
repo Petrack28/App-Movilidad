@@ -1,18 +1,15 @@
 import { useEffect, useState } from 'react';
 import type { Line, Stop } from '../lib/types';
-import { activeTrip, boardTrip, cancelTrip, finishTrip, markStop, startTrip, useTrips } from '../lib/trips';
+import { activeTrip, boardTrip, cancelTrip, finishTrip, isForgotten, lastActivity, markStop, startTrip, useTrips } from '../lib/trips';
+import { useRef } from 'react';
 import { distanceM, fmtDistance, geoSupported, GEO_DEMO_MSG, useGeolocation } from '../lib/geo';
 import { fmtTime, minutes } from '../lib/time';
 import { linkProps } from '../lib/router';
 import { fullName } from './ui';
 import type { Catalog } from '../lib/types';
 
-/** Reloj que avanza cada `ms` mientras el componente está visible. */
-export function useNow(ms = 1000) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), ms); return () => clearInterval(id); }, [ms]);
-  return now;
-}
+export { useNow } from '../lib/useNow';
+import { useNow } from '../lib/useNow';
 const elapsed = (from: string, now: number) => minutes(Math.max(0, (now - new Date(from).getTime()) / 1000));
 
 // Radio para dar por pasada una parada con la ubicación; con precisión peor que MAX_ACC no se marca.
@@ -41,7 +38,13 @@ export default function TripPanel({ line, dir, stop, catalog, onMessage }: { lin
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geo.fix?.at, auto, here?.id, here?.events.length]);
 
-  const act = (fn: () => void) => { try { fn(); } catch (e) { onMessage((e as Error).message); } };
+  // Un segundo toque en menos de 1.2 s se ignora (doble toque accidental, o botón que cambia bajo el dedo).
+  const lastTap = useRef(0);
+  const act = (fn: () => void) => {
+    if (Date.now() - lastTap.current < 1200) return;
+    lastTap.current = Date.now();
+    try { fn(); } catch (e) { onMessage((e as Error).message); }
+  };
 
   if (trip && !here) {
     const other = catalog.lines.find((l) => l.id === trip.lineId);
@@ -85,6 +88,16 @@ export default function TripPanel({ line, dir, stop, catalog, onMessage }: { lin
         <h3 className="grow">{here.status === 'waiting' ? `Esperando en ${here.originName}` : `A bordo hacia ${here.toward}`}</h3>
         <span className="chip live">Registrando</span>
       </div>
+
+      {isForgotten(here, now) && (
+        <div className="notice warn stack" role="alert">
+          <span>Este recorrido lleva {minutes((now - lastActivity(here)) / 1000)} sin actividad. Si ya terminó, ciérralo para no alterar tus promedios.</span>
+          <div className="btn-row">
+            {here.status === 'riding' && last && <button type="button" className="btn" onClick={() => act(() => { finishTrip(new Date(), { atLastStop: true }); onMessage(`Recorrido cerrado a las ${fmtTime(last.at)} en ${last.stopName}.`); })}>Terminar a las {fmtTime(last.at)} en {last.stopName}</button>}
+            <button type="button" className="btn" onClick={() => { cancelTrip(); onMessage('Recorrido descartado.'); }}>Descartar</button>
+          </div>
+        </div>
+      )}
 
       {here.status === 'waiting' && (
         <>

@@ -8,7 +8,9 @@ import Lines from './views/Lines';
 import LineDetail from './views/LineDetail';
 import About from './views/About';
 import Trips from './views/Trips';
-import { activeTrip, getTrips, useTrips } from './lib/trips';
+import ErrorBoundary from './components/ErrorBoundary';
+import { activeTrip, getTrips, isForgotten, lastActivity, useTrips } from './lib/trips';
+import { minutes } from './lib/time';
 import { initTripSync } from './lib/tripsSync';
 
 
@@ -58,6 +60,7 @@ export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; a
         {!DEMO && <button type="button" className="btn icon ghost" aria-label="Actualizar avisos" onClick={status.refresh} disabled={status.loading}><Icon name="refresh" /></button>}
       </header>
 
+      <aside aria-label="Avisos de la app">
       <p className="notice" role="note">
         <span>App no oficial. Para decisiones importantes consulta STE, Metrobús y Metro. <a {...linkProps('/acerca')}>Fuentes y canales oficiales</a></span>
       </p>
@@ -72,12 +75,14 @@ export default function App({ updateSW }: { updateSW?: { needRefresh: boolean; a
 
       {trip && tripLine && path !== `/linea/${trip.lineId}` && (
         <a className="trip-banner" {...linkProps(`/linea/${trip.lineId}`)}>
-          <span className="grow"><strong>Recorrido en curso · {tripLine.name}</strong>{trip.status === 'waiting' ? `Esperando en ${trip.originName}` : `A bordo hacia ${trip.toward}`}</span>
+          <span className="grow"><strong>{isForgotten(trip) ? `Recorrido abierto desde hace ${minutes((Date.now() - lastActivity(trip)) / 1000)} · ¿ya terminaste?` : `Recorrido en curso · ${tripLine.name}`}</strong>{trip.status === 'waiting' ? `Esperando en ${trip.originName}` : `A bordo hacia ${trip.toward}`}</span>
           <span aria-hidden="true">›</span>
         </a>
       )}
 
-      <main id="main">{view}</main>
+      </aside>
+
+      <main id="main"><ErrorBoundary key={path}>{view}</ErrorBoundary></main>
 
       <nav className="bottom-nav" aria-label="Principal">
         <ul>

@@ -36,8 +36,25 @@ type Syncer = { save: (t: Trip) => Promise<void>; remove: (id: string) => Promis
 let syncer: Syncer | null = null;
 export let syncError: string | null = null;
 
+// Declarada como función (no const) para que exista cuando load() corre al importar el módulo.
+function ISO(x: unknown) { return typeof x === 'string' && !Number.isNaN(Date.parse(x)); }
+/** Valida un recorrido leído del dispositivo o del respaldo; los dañados se descartan. */
+export function validTrip(t: unknown): t is Trip {
+  const o = t as Trip;
+  return !!o && typeof o === 'object' && o.v === 1 && typeof o.id === 'string' && typeof o.lineId === 'string'
+    && Number.isInteger(o.dir) && typeof o.originStopId === 'string' && typeof o.originName === 'string'
+    && ['waiting', 'riding', 'done'].includes(o.status) && ISO(o.startedAt) && ISO(o.updatedAt)
+    && (o.boardedAt == null || ISO(o.boardedAt)) && (o.endedAt == null || ISO(o.endedAt))
+    && Array.isArray(o.events) && o.events.every((e) => e && typeof e.stopId === 'string' && typeof e.stopName === 'string' && Number.isInteger(e.seq) && ISO(e.at))
+    && (o.status !== 'done' || (o.events.length > 0 && ISO(o.boardedAt) && ISO(o.endedAt)))
+    && Number.isInteger(o.weekday) && Number.isInteger(o.hour) && (Number.isInteger(o.originSeq) || o.originSeq === undefined);
+}
+
 function load(): Trip[] {
-  try { const r = localStorage.getItem(KEY); const v = r ? JSON.parse(r) : []; return Array.isArray(v) ? v : []; } catch { return []; }
+  try {
+    const r = localStorage.getItem(KEY); const v = r ? JSON.parse(r) : [];
+    return Array.isArray(v) ? v.filter(validTrip).map((t) => ({ ...t, originSeq: Number.isInteger(t.originSeq) ? t.originSeq : -1 })) : [];
+  } catch { return []; }
 }
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(trips)); } catch { /* sin almacenamiento: queda en memoria */ }
@@ -56,7 +73,7 @@ export function setSyncer(s: Syncer | null) { syncer = s; trips = [...trips]; li
 export function mergeRemote(remote: Trip[]) {
   let changed = false;
   for (const r of remote) {
-    if (!r || r.v !== 1 || !r.id) continue;
+    if (!validTrip(r)) continue;
     const local = trips.find((t) => t.id === r.id);
     if (!local || local.updatedAt < r.updatedAt) { trips = [...trips.filter((t) => t.id !== r.id), r]; changed = true; }
   }
@@ -111,11 +128,19 @@ export function markStop(line: Line, stop: Stop, source: 'gps' | 'manual', now =
   return true;
 }
 
-export function finishTrip(now = new Date()) {
+/** Momento de la última acción registrada en el recorrido. */
+export const lastActivity = (t: Trip) => Math.max(...[t.startedAt, t.boardedAt, t.events.at(-1)?.at].filter(Boolean).map((x) => Date.parse(x as string)));
+/** Recorrido abierto sin actividad por más de 3 h: probablemente se olvidó tocar "Me bajé". */
+export const FORGOTTEN_MS = 3 * 3600 * 1000;
+export const isForgotten = (t: Trip | null, now = Date.now()) => !!t && now - lastActivity(t) > FORGOTTEN_MS;
+
+/** Termina el recorrido. Con `atLastStop`, la hora de bajada es la de la última parada registrada. */
+export function finishTrip(now = new Date(), opts: { atLastStop?: boolean } = {}) {
   const t = activeTrip();
   if (!t) return null;
   if (t.status === 'waiting') { cancelTrip(); return null; }
-  const done: Trip = { ...t, status: 'done', endedAt: iso(now), updatedAt: iso(now) };
+  const end = opts.atLastStop && t.events.length ? t.events.at(-1)!.at : iso(now);
+  const done: Trip = { ...t, status: 'done', endedAt: end, updatedAt: iso(now) };
   put(done);
   return done;
 }

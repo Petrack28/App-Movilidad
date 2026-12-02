@@ -119,8 +119,10 @@ export function createApp({ env = process.env, stateDir, log = console, pushSend
   };
   const readBody = (req, limit = 64 * 1024) => new Promise((resolve, reject) => {
     const chunks = []; let size = 0;
-    req.on('data', (c) => { size += c.length; if (size > limit) { reject(Object.assign(new Error('cuerpo demasiado grande'), { status: 413 })); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
+    let over = false;
+    // Al pasar el límite se deja de guardar (el resto se descarta) y se responde 413 en vez de cortar la conexión.
+    req.on('data', (c) => { if (over) return; size += c.length; if (size > limit) { over = true; chunks.length = 0; reject(Object.assign(new Error('cuerpo demasiado grande'), { status: 413 })); } else chunks.push(c); });
+    req.on('end', () => { if (!over) resolve(Buffer.concat(chunks)); });
     req.on('error', reject);
   });
   const readJson = async (req) => { try { return JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) { throw Object.assign(new Error(e.status ? e.message : 'JSON inválido'), { status: e.status || 400 }); } };

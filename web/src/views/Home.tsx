@@ -7,16 +7,18 @@ import { fmtTime } from '../lib/time';
 import { LineBadge, StatusChip, SYS_NAME, fullName } from '../components/ui';
 import { EstimateCard } from '../components/LineParts';
 import { DirectionToggle, useLineSelection } from './LineDetail';
+import { LocationStatus, useLocate } from '../components/LocationStatus';
 
 const MapView = lazy(() => import('../components/MapView'));
 
 function YourLine({ catalog, line, status, chosen }: { catalog: Catalog; line: Line; status: StatusState; chosen: boolean }) {
   const { dir, stop, setDir, pickStop } = useLineSelection(line);
+  const loc = useLocate();
   const st = status.data?.status[line.id]?.state ?? 'sin-revision';
   const nAlerts = (status.data?.alerts ?? []).filter((a) => a.lineIds.includes(line.id)).length;
   return (
     <section aria-labelledby="tu-linea-h" className={`sys-${line.system}`} style={{ ['--line-color' as string]: `#${line.color}` }}>
-      <div className="row" style={{ margin: '16px 0 8px' }}>
+      <div className="row wrap" style={{ margin: '16px 0 8px' }}>
         <h2 id="tu-linea-h" className="grow">Tu línea</h2>
         <span className="small muted">{chosen ? 'Elegida por ti' : 'La última que consultaste'}</span>
       </div>
@@ -35,9 +37,10 @@ function YourLine({ catalog, line, status, chosen }: { catalog: Catalog; line: L
         <DirectionToggle line={line} dir={dir} setDir={setDir} />
         {line.hasMap && (
           <Suspense fallback={<div className="map small skeleton" />}>
-            <MapView line={line} dir={dir} myStopId={stop?.id ?? null} onPickStop={pickStop} small />
+            <MapView line={line} dir={dir} myStopId={stop?.id ?? null} onPickStop={pickStop} small me={loc.me} locating={loc.geo.enabled} onLocate={loc.onLocate} />
           </Suspense>
         )}
+        {line.hasMap && <LocationStatus geo={loc.geo} note={loc.note} />}
         <EstimateCard line={line} dir={dir} stop={stop} catalog={catalog} compact />
         <a className="btn primary" {...linkProps(`/linea/${line.id}`)}>Ver avisos, paradas y reportes</a>
       </div>
@@ -63,7 +66,7 @@ export default function Home({ catalog, status }: { catalog: Catalog; status: St
       <YourLine catalog={catalog} line={your} status={status} chosen={Boolean(prefs.yourLine)} />
 
       <section className="section" aria-labelledby="red-h">
-        <div className="row" style={{ marginBottom: 8 }}>
+        <div className="row wrap" style={{ marginBottom: 8 }}>
           <h2 id="red-h" className="grow">La red hoy</h2>
           {status.fetchedAt && <span className="small muted">{fmtTime(status.fetchedAt)}</span>}
         </div>

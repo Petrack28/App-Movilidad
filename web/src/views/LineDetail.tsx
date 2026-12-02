@@ -9,7 +9,8 @@ import { Icon, LineBadge, SYS_NAME, Ext, fullName } from '../components/ui';
 import { EstimateCard, LineStatusSection, LinksRow, ReportsSection, OFFICIAL } from '../components/LineParts';
 import TripPanel from '../components/TripPanel';
 import { activeTrip, useTrips } from '../lib/trips';
-import { fmtDistance, geoSupported, GEO_DEMO_MSG, nearest, useGeolocation } from '../lib/geo';
+import { fmtDistance, isStale, nearest } from '../lib/geo';
+import { LocationStatus, useLocate } from '../components/LocationStatus';
 
 const MapView = lazy(() => import('../components/MapView'));
 
@@ -84,23 +85,15 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
 
   const vehiclesForDir = useMemo(() => vehicles?.live ? vehicles.vehicles : null, [vehicles]);
 
-  // Mi ubicación (solo si la persona la activa) y recorrido en curso en esta línea
-  const [showMe, setShowMe] = useState(false);
-  const [centerTick, setCenterTick] = useState(0);
-  const [geoNote, setGeoNote] = useState<string | null>(null);
-  const geo = useGeolocation(showMe);
-  const me = geo.status === 'ok' ? geo.fix : null;
-  const near = me && d ? nearest(me, d.stops) : null;
+  // Mi ubicación (global, siempre activa si la persona la encendió) y recorrido en curso en esta línea
+  const { geo, onLocate, note, me } = useLocate();
+  const fresh = me && !isStale(me) ? me : null;
+  const near = fresh && d ? nearest(fresh, d.stops) : null;
   const tripList = useTrips();
   const trip = activeTrip(tripList);
   const tripHere = trip && trip.lineId === line.id ? trip : null;
   useEffect(() => { if (tripHere && tripHere.dir !== dir) setDir(tripHere.dir); /* el recorrido manda el sentido */ }, [tripHere?.id]);
   const passed = new Map((tripHere && tripHere.dir === dir ? tripHere.events : []).map((e) => [e.stopId, e]));
-  const toggleMe = () => {
-    if (!geoSupported()) { setGeoNote(GEO_DEMO_MSG); return; }
-    setGeoNote(null);
-    if (!showMe) { setShowMe(true); setCenterTick((n) => n + 1); } else setShowMe(false);
-  };
   const live = Boolean(vehicles?.live);
 
   return (
@@ -164,17 +157,11 @@ export default function LineDetail({ catalog, line, status }: { catalog: Catalog
                 ? `GPS de Metrobús sin datos recientes${status.data.metrobusLive.feedTimestamp ? ` (último a las ${fmtTime(status.data.metrobusLive.feedTimestamp)})` : ''}`
                 : 'GPS de Metrobús aún no conectado'}</span>)}
           </div>
-          <div className="btn-row" style={{ marginBottom: 8 }}>
-            <button type="button" className="btn" aria-pressed={showMe} onClick={toggleMe}><Icon name="locate" />{showMe ? 'Ocultar mi ubicación' : 'Mostrar mi ubicación'}</button>
-            {me && <button type="button" className="btn" onClick={() => setCenterTick((n) => n + 1)}>Centrar en mí</button>}
-          </div>
-          {geoNote && <p className="small" role="status" style={{ marginBottom: 8 }}>{geoNote}</p>}
-          {showMe && geo.status === 'waiting' && <p className="small muted" role="status" style={{ marginBottom: 8 }}>Buscando tu ubicación…</p>}
-          {showMe && geo.message && <p className="small" role="status" style={{ marginBottom: 8 }}>{geo.message}</p>}
           {near && <p className="small" style={{ marginBottom: 8 }}>Parada más cercana en este sentido: <strong>{near.item.name}</strong>, a {fmtDistance(near.d)}.{near.item.id !== stop?.id && near.item.status !== 'pending' && <> <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => pickStop(near.item.id)}>Hacerla mi parada</button></>}</p>}
           <Suspense fallback={<div className="map skeleton" />}>
-            <MapView line={line} dir={dir} myStopId={stop?.id ?? null} onPickStop={pickStop} vehicles={vehiclesForDir} me={me} centerOnMe={centerTick} passedStopIds={[...passed.keys()]} />
+            <MapView line={line} dir={dir} myStopId={stop?.id ?? null} onPickStop={pickStop} vehicles={vehiclesForDir} me={me} locating={geo.enabled} onLocate={onLocate} passedStopIds={[...passed.keys()]} />
           </Suspense>
+          <LocationStatus geo={geo} note={note} />
         </section>
       )}
 

@@ -15,7 +15,7 @@ App instalable (PWA) para saber, antes de salir, cómo están **Trolebús, Metro
 - **GPS de Metrobús** (GTFS-RT oficial) en el mapa, solo cuando el feed está conectado y es reciente (≤ 2 min).
 - **Reportes de usuarios** por estación (no verificados, duran 60 min).
 - **Notificaciones push** cuando cambia el estado de tu línea o de tus favoritas.
-- **Mi ubicación en el mapa** (punto azul con precisión, centrar, parada más cercana). Solo con permiso del teléfono y solo cuando lo pides.
+- **Mi ubicación en tiempo real, estilo Google Maps:** punto azul con halo de precisión y flecha de rumbo al moverte; botón en el mapa para centrar y **seguirte** (arrastrar el mapa suelta el seguimiento); punto gris si se pierde la señal. Se activa una vez y queda encendida: al reabrir la app se reanuda sola si el permiso ya está concedido (nunca pide permiso al cargar). Se pausa en segundo plano. La ubicación no sale del teléfono.
 - **Registro de recorridos:** "Estoy esperando" → "Ya subí" → paso por cada parada (automático con tu ubicación a ≤60 m y precisión ≤80 m, o con "Pasé por…") → "Me bajé". Se guarda la espera, el tiempo a bordo y el tiempo entre paradas frente a lo programado. **Mis recorridos** muestra promedios por día de la semana, por franja horaria y los tramos más lentos, y exporta CSV (una fila por tramo). Se guarda en el teléfono y se respalda en el servidor (`/api/trips`, por id aleatorio de dispositivo); no se guarda la ruta GPS.
 - **Sin conexión:** catálogo, paradas, estimación y última consulta de avisos con su hora real.
 - Accesibilidad: contraste ≥ 4.5:1 (claro y oscuro), objetivos táctiles ≥ 44 px y textos sin cortar a 390 px.

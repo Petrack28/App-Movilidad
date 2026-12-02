@@ -259,4 +259,37 @@ details > summary { cursor: pointer; min-height: var(--tap); display: flex; alig
 .seg-table th, .seg-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .seg-table td.num, .seg-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .table-wrap { overflow-x: auto; }
-.bottom-nav ul { grid-template-columns: repeat(4, 1fr); }
+.bottom-nav ul { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Con texto grande (accesibilidad) las etiquetas se dividen con guion en vez de desbordar */
+.bottom-nav a { text-align: center; line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; padding: 4px 2px; }
+
+/* ---------- Mi ubicación (estilo Google Maps) ---------- */
+.map-wrap { position: relative; }
+.locate-btn {
+  position: absolute; right: 10px; bottom: 28px; z-index: 900;
+  width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text-2); display: grid; place-items: center; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(15, 27, 45, 0.25);
+}
+.locate-btn.following { color: #1a73e8; }
+.locate-btn.following svg circle { fill: currentColor; }
+.me-marker { background: none; border: 0; }
+.me-dot { position: relative; width: 24px; height: 24px; }
+.me-dot > span {
+  position: absolute; inset: 3px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff;
+  box-shadow: 0 0 0 1px rgba(15, 27, 45, 0.35), 0 0 0 0 rgba(26, 115, 232, 0.45); animation: me-pulse 2s ease-out infinite;
+}
+.me-dot.stale > span { background: #8c97a8; animation: none; }
+.me-cone {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin-left: -10px; margin-top: -30px;
+  border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 26px solid rgba(26, 115, 232, 0.35);
+  transform-origin: 10px 30px;
+}
+.me-dot.stale .me-cone { display: none; }
+@keyframes me-pulse { 0% { box-shadow: 0 0 0 1px rgba(15,27,45,.35), 0 0 0 0 rgba(26,115,232,.45); } 100% { box-shadow: 0 0 0 1px rgba(15,27,45,.35), 0 0 0 14px rgba(26,115,232,0); } }
+@media (prefers-reduced-motion: reduce) { .me-dot > span { animation: none; } }
+.loc-status { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.btn.inline { min-height: var(--tap); padding: 6px 10px; }
+
+/* Texto grande / palabras largas sin espacios (dominios, nombres): se parten dentro de su caja */
+main p, main li, main dd, main h1, main h2, main h3, .sys-card, .notice { overflow-wrap: anywhere; }

@@ -213,3 +213,23 @@ test('recorridos: el servidor guarda, devuelve y borra por dispositivo; rechaza 
   r = await (await fetch(`${base}/api/trips?device=${dev}`)).json();
   assert.equal(r.trips.length, 0);
 });
+
+test('QA3: cuerpo demasiado grande responde 413 (no corta la conexión) y el servidor sigue', async () => {
+  const r = await fetch(`${base}/api/push/subscribe`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ x: 'y'.repeat(200 * 1024) }) });
+  assert.equal(r.status, 413);
+  assert.equal((await fetch(`${base}/api/health`)).status, 200);
+});
+
+test('QA3: un archivo de estado dañado se aparta (no se pierde) y el servidor arranca', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mcdmx-danado-'));
+  fs.writeFileSync(path.join(dir, 'trips.json'), '{"dev":{"t1"');
+  const warn = console.warn; let warned = ''; console.warn = (m) => { warned += m; };
+  const a = createApp({ env: {}, stateDir: dir, log: quiet });
+  await new Promise((r) => a.server.listen(0, r));
+  const res = await fetch(`http://127.0.0.1:${a.server.address().port}/api/trips?device=dispositivo-123456`);
+  console.warn = warn;
+  assert.equal(res.status, 200);
+  assert.ok(fs.readdirSync(dir).some((f) => f.startsWith('trips.json.danado-')), 'copia apartada');
+  assert.match(warned, /trips\.json estaba dañado/);
+  await a.stop(); fs.rmSync(dir, { recursive: true, force: true });
+});

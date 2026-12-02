@@ -8,9 +8,11 @@ import { Ext, SYS_NAME } from '../components/ui';
 import { OFFICIAL } from '../components/LineParts';
 import { pushLines } from './LineDetail';
 import { DEMO } from '../lib/router';
+import { GEO_DEMO_MSG, geoSupported, setLocationEnabled, useGeolocation } from '../lib/geo';
 
 export default function About({ catalog, status }: { catalog: Catalog; status: StatusState }) {
   const [prefs, setPrefs] = usePrefs();
+  const geo = useGeolocation();
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const standalone = typeof window !== 'undefined' && (matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true);
@@ -55,6 +57,19 @@ export default function About({ catalog, status }: { catalog: Catalog; status: S
             )}
           </div>}
           {msg && <p className="small" role="status">{msg}</p>}
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="ubic-h">
+        <h2 id="ubic-h">Mi ubicación</h2>
+        <div className="card stack">
+          <label className="switch" htmlFor="loc-always">
+            <input id="loc-always" type="checkbox" checked={geo.enabled} disabled={!geoSupported()} onChange={(e) => setLocationEnabled(e.target.checked)} />
+            <span>Mostrar siempre mi ubicación en los mapas</span>
+          </label>
+          {!geoSupported() && <p className="small">{GEO_DEMO_MSG}</p>}
+          {geo.message && geoSupported() && <p className="small" role="status">{geo.message}</p>}
+          <p className="small muted">Se actualiza en tiempo real mientras la app está abierta y se pausa en segundo plano para ahorrar batería. Tu ubicación no sale del teléfono: no se envía al servidor ni se guarda en tus recorridos (solo la hora de paso por cada parada).</p>
         </div>
       </section>
 

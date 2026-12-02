@@ -13,7 +13,16 @@ export function createStore(dir) {
     read(name, fallback) {
       if (cache.has(name)) return cache.get(name);
       let value = fallback;
-      try { value = JSON.parse(fs.readFileSync(file(name), 'utf8')); } catch { /* primer arranque */ }
+      const f = file(name);
+      if (fs.existsSync(f)) {
+        try { value = JSON.parse(fs.readFileSync(f, 'utf8')); }
+        catch (e) {
+          // Archivo dañado: se aparta (no se sobrescribe) para poder recuperarlo, y se sigue con datos vacíos.
+          const backup = `${f}.danado-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+          try { fs.renameSync(f, backup); } catch { /* sin permiso: se deja */ }
+          console.warn(`estado: ${name}.json estaba dañado (${e.message}); copia apartada en ${path.basename(backup)}`);
+        }
+      }
       cache.set(name, value);
       return value;
     },

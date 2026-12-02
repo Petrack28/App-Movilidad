@@ -53,7 +53,10 @@ export interface StatusState {
 }
 
 export function useStatus(intervalMs = 60_000): StatusState {
-  const cached = cacheGet<{ data: StatusResponse; fetchedAt: string }>('status');
+  const cached = cacheGet<{ data: StatusResponse; fetchedAt: string }>('status', (v) => {
+    const o = v as { data?: StatusResponse; fetchedAt?: string };
+    return !!o?.data && typeof o.data.status === 'object' && Array.isArray(o.data.alerts) && Array.isArray(o.data.sources) && !Number.isNaN(Date.parse(o.fetchedAt || '')) && !Number.isNaN(Date.parse(o.data.serverTime || ''));
+  });
   const [data, setData] = useState<StatusResponse | null>(cached?.data ?? null);
   const [fetchedAt, setFetchedAt] = useState<string | null>(cached?.fetchedAt ?? null);
   const [offline, setOffline] = useState(false);

@@ -5,7 +5,9 @@ import type { Line, Vehicle } from '../lib/types';
 import { loadShape } from '../lib/api';
 import { fmtTime, minutes } from '../lib/time';
 import { DEMO } from '../lib/router';
-import type { Fix } from '../lib/geo';
+import { isStale, type Fix } from '../lib/geo';
+import { useNow } from '../lib/useNow';
+import { Icon } from './ui';
 
 // Margen para que la ventana emergente no quede bajo los botones de zoom (arriba a la izquierda)
 const POPUP_OPTS: L.PopupOptions = { closeButton: true, autoPanPaddingTopLeft: L.point(64, 24), autoPanPaddingBottomRight: L.point(16, 24) };
@@ -17,17 +19,19 @@ interface Props {
   onPickStop: (stopId: string) => void;
   vehicles?: Vehicle[] | null;
   small?: boolean;
-  /** Ubicación del dispositivo, si la persona la activó. */
+  /** Ubicación del dispositivo (puede estar desactualizada; se muestra en gris). */
   me?: Fix | null;
-  /** Cambia cada vez que la persona pide centrar el mapa en su ubicación. */
-  centerOnMe?: number;
+  /** La preferencia "mostrar mi ubicación" está encendida. */
+  locating?: boolean;
+  /** La persona tocó el botón de ubicación con la ubicación apagada. */
+  onLocate?: () => void;
   /** Paradas ya registradas en el recorrido en curso (se marcan en el mapa). */
   passedStopIds?: string[];
 }
 
 // Mapa interactivo: trazo del GTFS por sentido, todas las paradas tocables, terminales
 // destacadas, y unidades de Metrobús solo cuando el feed GPS oficial está en vivo.
-export default function MapView({ line, dir, myStopId, onPickStop, vehicles, small, me, centerOnMe, passedStopIds }: Props) {
+export default function MapView({ line, dir, myStopId, onPickStop, vehicles, small, me, locating, onLocate, passedStopIds }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const layers = useRef<L.LayerGroup | null>(null);
@@ -40,6 +44,12 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
   pick.current = onPickStop;
   const [shapes, setShapes] = useState<{ dir: number; path: [number, number][] | null }[] | null>(null);
   const [shapeError, setShapeError] = useState(false);
+  // Seguir mi ubicación (como Google Maps): se activa con el botón y se suelta al arrastrar el mapa.
+  const [follow, setFollow] = useState(false);
+  const meMarker = useRef<L.Marker | null>(null);
+  const meCircle = useRef<L.Circle | null>(null);
+  const centeredOnce = useRef(false);
+  const now = useNow(5000);
 
   useEffect(() => {
     if (!el.current || map.current) return;
@@ -53,6 +63,7 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
     layers.current = L.layerGroup().addTo(m);
     vehLayer.current = L.layerGroup().addTo(m);
     meLayer.current = L.layerGroup().addTo(m);
+    m.on('dragstart', () => setFollow(false)); // la persona movió el mapa: dejar de seguir
     map.current = m;
     return () => { m.remove(); map.current = null; };
   }, []);
@@ -133,21 +144,44 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
     }
   }, [shapes, line, dir, myStopId, small, (passedStopIds || []).join('|')]);
 
-  // Mi ubicación: punto azul con círculo de precisión. No mueve el mapa salvo que se pida.
+  // Mi ubicación: punto azul con halo de precisión y flecha de rumbo; se mueve sin recrearse.
+  const stale = isStale(me ?? null, now);
+  const moving = me?.heading != null && (me.speed ?? 0) > 0.7;
   useEffect(() => {
     const g = meLayer.current;
     if (!g) return;
-    g.clearLayers();
-    if (!me) return;
-    L.circle([me.lat, me.lon], { radius: Math.min(me.acc, 2000), color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.12, interactive: false }).addTo(g);
-    L.circleMarker([me.lat, me.lon], { radius: 8, color: '#ffffff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(g);
-  }, [me?.lat, me?.lon, me?.acc]);
+    if (!me) { g.clearLayers(); meMarker.current = null; meCircle.current = null; centeredOnce.current = false; return; }
+    const ll: L.LatLngExpression = [me.lat, me.lon];
+    const html = `<div class="me-dot${stale ? ' stale' : ''}">${moving ? `<div class="me-cone" style="transform:rotate(${Math.round(me.heading!)}deg)"></div>` : ''}<span></span></div>`;
+    const icon = L.divIcon({ className: 'me-marker', html, iconSize: [24, 24], iconAnchor: [12, 12] });
+    if (!meMarker.current) {
+      meCircle.current = L.circle(ll, { radius: Math.min(me.acc, 2000), color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.12, interactive: false }).addTo(g);
+      meMarker.current = L.marker(ll, { icon, interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(g);
+    } else {
+      meCircle.current!.setLatLng(ll).setRadius(Math.min(me.acc, 2000));
+      meMarker.current.setLatLng(ll).setIcon(icon);
+    }
+  }, [me?.lat, me?.lon, me?.acc, me?.heading, moving, stale]);
+
+  // Seguir: al activar, centra con zoom de calle; luego acompaña cada lectura nueva.
   useEffect(() => {
-    if (!centerOnMe || !me || !map.current) return;
-    const z = map.current.getZoom();
-    map.current.setView([me.lat, me.lon], Number.isFinite(z) ? Math.min(Math.max(z, 15), 17) : 16);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [centerOnMe, Boolean(me)]);
+    const m = map.current;
+    if (!m || !me || !follow) return;
+    if (!centeredOnce.current) {
+      centeredOnce.current = true;
+      const z = m.getZoom();
+      m.setView([me.lat, me.lon], Number.isFinite(z) ? Math.min(Math.max(z, 15), 17) : 16);
+    } else m.panTo([me.lat, me.lon], { animate: true, duration: 0.5 });
+  }, [follow, me?.lat, me?.lon]);
+
+  useEffect(() => { if (!locating) setFollow(false); }, [locating]);
+
+  const locateClick = () => {
+    if (!locating) { onLocate?.(); setFollow(true); centeredOnce.current = false; return; }
+    centeredOnce.current = false;
+    setFollow(true);
+  };
+  const locLabel = !locating ? 'Mostrar mi ubicación' : follow ? 'Siguiendo tu ubicación' : 'Centrar en mi ubicación';
 
   useEffect(() => {
     const g = vehLayer.current;
@@ -168,11 +202,18 @@ export default function MapView({ line, dir, myStopId, onPickStop, vehicles, sma
   const hasCoords = line.directions.some((d) => d.stops.some((s) => s.lat != null));
   return (
     <div>
-      <div ref={el} className={`map${small ? ' small' : ''}`} role="region" aria-label={`Mapa de ${line.name}. La lista de paradas de abajo tiene la misma información.`} />
+      <div className="map-wrap">
+        <div ref={el} className={`map${small ? ' small' : ''}`} role="region" aria-label={`Mapa de ${line.name}. La lista de paradas de abajo tiene la misma información.`} />
+        {onLocate && (
+          <button type="button" className={`locate-btn${locating && follow ? ' following' : ''}`} onClick={locateClick} aria-label={locLabel} aria-pressed={Boolean(locating && follow)} title={locLabel}>
+            <Icon name="locate" size={24} />
+          </button>
+        )}
+      </div>
       <div className="map-legend">
         <span className="chip est">Mapa del recorrido programado · no muestra unidades en vivo{vehicles?.length ? ' (excepto GPS Metrobús)' : ''}</span>
         {DEMO && <span>En la demo no se muestra el mapa de calles: solo el trazo y las paradas.</span>}
-        {me && <span>Punto azul: tu ubicación (precisión ±{Math.round(me.acc)} m).</span>}
+        {me && <span>{stale ? 'Punto gris: tu última ubicación conocida (sin señal reciente).' : `Punto azul: tu ubicación (±${Math.round(me.acc)} m)${follow ? ', el mapa te sigue' : ''}.`}</span>}
         {shapeError && <span>No se pudo cargar el trazo; se muestran solo las paradas.</span>}
         {shapes && !shapes.some((s) => s.path) && hasCoords && <span>Sin trazo publicado: se muestran solo las paradas.</span>}
         {line.directions.some((d) => d.stops.some((s) => s.approx)) && <span>Ubicaciones con borde punteado: aproximadas.</span>}
